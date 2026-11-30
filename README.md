@@ -190,6 +190,13 @@ ad-hoc sign, and package the VST3:
 ./NeuralAmpModeler/scripts/make-vst3-mac.sh
 ```
 
+
+To locally build Puke Amp Acoustic only:
+
+```sh
+bash Acoustic/install-local-mac.sh
+```
+
 Successful builds produce:
 
 ```text

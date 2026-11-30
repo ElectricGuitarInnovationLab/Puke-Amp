@@ -12,6 +12,17 @@ The **Factory Presets** submenu reads from the installed Acoustic bundle. Add po
 
 ## Build Acoustic
 
+On macOS, after completing the [dependency setup](../README.md#building), run
+this from the repository root with your DAW closed.
+
+```sh
+bash Acoustic/install-local-mac.sh
+```
+
+The script builds Acoustic for the architecture of your Terminal session,
+ad-hoc signs both bundles, and installs VST3 and AUv2 under
+`~/Library/Audio/Plug-Ins`. It replaces any existing per-user Acoustic bundles.
+
 Use the pinned submodules, iPlug2 patches and VST3 SDK described in the [repository build guide](../README.md#building). Run the following from the repository root with CMake and a native compiler. On Windows use a Visual Studio x64 developer prompt and add `-A x64` to the configure command.
 
 ```sh

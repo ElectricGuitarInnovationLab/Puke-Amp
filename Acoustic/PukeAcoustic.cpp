@@ -56,11 +56,11 @@ std::string DisplayName(const std::string& id)
 
 struct CaptureInfo
 {
-  std::string guitar, microphone, style, position;
+  std::string guitar, microphone, style, position, pickup;
 
   std::string Label() const
   {
-    auto label = guitar + " · " + microphone + " · " + style;
+    auto label = guitar + " · " + (pickup.empty() ? microphone : pickup) + " · " + style;
     if (!position.empty()) label += " · " + position;
     return label;
   }
@@ -76,8 +76,19 @@ std::string Lowercase(std::string text)
 CaptureInfo ParseCapture(const std::string& id)
 {
   const auto stem = PathString(fs::u8path(id).stem());
-  std::istringstream fields(stem);
   CaptureInfo capture;
+  for (const std::string pickup : {"Bridge Humbucker", "Neck Humbucker"})
+  {
+    const auto start = stem.find(" " + pickup + " ");
+    if (start == std::string::npos || start == 0) continue;
+    const auto style = stem.substr(start + pickup.size() + 2);
+    if (style.empty()) continue;
+    capture.guitar = stem.substr(0, start);
+    capture.pickup = pickup;
+    capture.style = style;
+    return capture;
+  }
+  std::istringstream fields(stem);
   if (!std::getline(fields, capture.guitar, '_') || capture.guitar.empty() ||
       !std::getline(fields, capture.microphone, '_') || capture.microphone.empty() ||
       !std::getline(fields, capture.style, '_') || capture.style.empty())
@@ -94,7 +105,7 @@ CaptureInfo ParseCapture(const std::string& id)
 std::string CaptureLabel(const std::string& id)
 {
   const auto capture = ParseCapture(id);
-  return capture.microphone.empty() ? DisplayName(id) : capture.Label();
+  return capture.guitar.empty() ? DisplayName(id) : capture.Label();
 }
 
 void DrawMenu(IGraphics& g, const IRECT& bounds, const std::string& text)
@@ -139,6 +150,8 @@ public:
     mMenu.AddItem("Load WAV…");
     mMenu.AddItem("Import WAV to Library…");
     mMenu.AddItem("Import IR Folder…");
+    auto* acoustic = new IPopupMenu();
+    auto* electric = new IPopupMenu();
     auto* factory = new IPopupMenu();
     auto* library = new IPopupMenu();
     const auto selected = mPlugin.Selection(mSlot);
@@ -148,12 +161,21 @@ public:
       mChoices.push_back(id);
     };
     for (const auto& id : mPlugin.Library())
-      addCapture(*factory, id, id);
+    {
+      if (id.rfind("AcousticGuitar/", 0) == 0)
+        addCapture(*acoustic, id, CaptureLabel(id));
+      else if (id.rfind("ElectricGuitar/", 0) == 0)
+        addCapture(*electric, id, CaptureLabel(id));
+      else
+        addCapture(*factory, id, id);
+    }
     for (const auto& path : ListFiles(mPlugin.IRLibraryDirectory(), ".wav"))
     {
       const auto relative = PathString(path.lexically_relative(mPlugin.IRLibraryDirectory()), true);
       addCapture(*library, std::string(libraryPrefix) + irCategory + "/" + relative, relative);
     }
+    mMenu.AddItem("Acoustic Guitar", acoustic);
+    mMenu.AddItem("Electric Guitar", electric);
     mMenu.AddItem("Factory IRs", factory);
     mMenu.AddItem("My IR Library", library);
     mMenu.RemoveEmptySubmenus();
@@ -307,7 +329,7 @@ PukeAcoustic::PukeAcoustic(const InstanceInfo& info) : Plugin(info, MakeConfig(N
     for (auto it = mLibrary.begin(); it != mLibrary.end(); ++it)
     {
       const auto capture = ParseCapture(*it);
-      if (capture.style != "Universal") continue;
+      if (capture.microphone.empty() || capture.style != "Universal") continue;
       if (initial == mLibrary.end()) initial = it;
       if (capture.position == "Center")
       {
@@ -345,12 +367,12 @@ PukeAcoustic::PukeAcoustic(const InstanceInfo& info) : Plugin(info, MakeConfig(N
     g->AttachControl(new IVLabelControl(IRECT(125, 30, 368, 73), "Puke Amp Acoustic",
       nam_ui::TitleStyle()))->SetIgnoreMouse(true);
 
-    struct MicrophoneArt
+    struct CaptureArt
     {
       IBitmap bitmap;
       IRECT visible;
     };
-    std::map<std::string, MicrophoneArt> microphones;
+    std::map<std::string, CaptureArt> artwork;
     if (!mRoot.empty())
     {
       for (const auto& path : ListFiles(mRoot.parent_path() / "GUI" / "mics", ".png"))
@@ -364,7 +386,19 @@ PukeAcoustic::PukeAcoustic(const InstanceInfo& info) : Plugin(info, MakeConfig(N
           visible = IRECT(1575, 0, 2304, 2117);
         else if (mic == "c414" && bitmap.W() == 3892 && bitmap.H() == 2160)
           visible = IRECT(1616, 0, 2305, 2009);
-        microphones.emplace(mic, MicrophoneArt{bitmap, visible});
+        artwork.emplace(mic, CaptureArt{bitmap, visible});
+      }
+      for (const std::string guitar : {"Fly Artist", "Fly Stealth"})
+      {
+        auto stem = Lowercase(guitar);
+        std::replace(stem.begin(), stem.end(), ' ', '_');
+        const auto path = mRoot.parent_path() / "GUI" / "instruments" / (stem + ".png");
+        const auto bitmap = g->LoadBitmap(PathString(path).c_str(), 1, false, 1);
+        if (!bitmap.IsValid()) continue;
+        IRECT visible(0, 0, bitmap.W(), bitmap.H());
+        if (bitmap.W() == 887 && bitmap.H() == 1774)
+          visible = guitar == "Fly Artist" ? IRECT(41, 7, 851, 1774) : IRECT(33, 14, 867, 1774);
+        artwork.emplace(guitar, CaptureArt{bitmap, visible});
       }
     }
     g->AttachControl(new PresetMenu(IRECT(36, 78, 352, 108), *this));
@@ -373,31 +407,57 @@ PukeAcoustic::PukeAcoustic(const InstanceInfo& info) : Plugin(info, MakeConfig(N
       .WithValueText(DEFAULT_VALUE_TEXT.WithFGColor(COLOR_WHITE));
     const auto buttonStyle = style.WithLabelText(DEFAULT_LABEL_TEXT.WithFGColor(panelBrown))
       .WithValueText(DEFAULT_VALUE_TEXT.WithFGColor(panelBrown));
-    const auto toggleStyle = buttonStyle.WithColor(kBG, IColor(255, 207, 195, 180));
+    const IColor panelTan(255, 207, 195, 180);
+    const auto toggleStyle = buttonStyle.WithColor(kBG, panelTan);
     g->AttachControl(new ILambdaControl(IRECT(372, 58, PLUG_WIDTH, PLUG_HEIGHT),
-      [this, microphones](ILambdaControl*, IGraphics& ctx, IRECT& bounds) {
+      [this, artwork](ILambdaControl*, IGraphics& ctx, IRECT& bounds) {
         const std::array<std::string, 2> ids{Selection(0), Selection(1)};
+        if (ids[0].empty() && ids[1].empty())
+        {
+          static constexpr const char* lines[] = {
+            "Puke Amp Acoustic was designed to allow",
+            "piezo signals from undersaddle pickups",
+            "and other tranducers to be filtered with",
+            "impulse responses captured from mic'd",
+            "acoustic guitars, electric guitars, and more.",
+            "",
+            "Select an impulse response from the menu",
+            "to apply a filter to the signal. If desired,",
+            "blend in some of the incoming dry signal",
+            "with the filtered impulse response signal."
+          };
+          constexpr float lineHeight = 25.f;
+          auto card = bounds.GetCentredInside(bounds.W() - 16.f, std::size(lines) * lineHeight + 24.f);
+          ctx.FillRoundRect(panelBrown.WithOpacity(0.94f), card, 8.f);
+          auto body = card.GetVPadded(-12.f);
+          const auto text = IText(20, COLOR_WHITE, "Roboto-Regular", EAlign::Center);
+          for (const auto* line : lines)
+            ctx.DrawText(text, line, body.ReduceFromTop(lineHeight));
+          return;
+        }
         const bool paired = !ids[0].empty() && !ids[1].empty();
         for (int slot = 0; slot < 2; ++slot)
         {
           if (ids[slot].empty()) continue;
           const auto capture = ParseCapture(ids[slot]);
-          if (capture.microphone.empty()) continue;
+          if (capture.guitar.empty()) continue;
           auto area = paired ? bounds.SubRectHorizontal(2, slot) : bounds;
           auto card = area.ReduceFromBottom(108.f).GetPadded(-8.f);
           ctx.FillRoundRect(panelBrown.WithOpacity(0.94f), card, 8.f);
           card = card.GetHPadded(-12.f);
           const auto detail = IText(14, COLOR_WHITE, "Roboto-Regular", EAlign::Near);
           const auto title = IText(20, IColor(255, 239, 207, 159), "Roboto-Bold", EAlign::Near);
-          const auto heading = std::string(slot ? "B  /  " : "A  /  ") + capture.microphone;
+          const bool electric = !capture.pickup.empty();
+          const auto heading = std::string(slot ? "B  /  " : "A  /  ") + (electric ? capture.guitar : capture.microphone);
           ctx.DrawText(title, heading.c_str(), card.ReduceFromTop(30.f));
-          ctx.DrawText(detail, ("Guitar   " + capture.guitar).c_str(), card.ReduceFromTop(19.f));
+          const auto source = electric ? "Pickup   " + capture.pickup : "Guitar   " + capture.guitar;
+          ctx.DrawText(detail, source.c_str(), card.ReduceFromTop(19.f));
           ctx.DrawText(detail, ("Style   " + capture.style).c_str(), card.ReduceFromTop(19.f));
           if (!capture.position.empty())
             ctx.DrawText(detail, ("Mic position   " + capture.position).c_str(), card.ReduceFromTop(19.f));
 
-          const auto it = microphones.find(Lowercase(capture.microphone));
-          if (it == microphones.end()) continue;
+          const auto it = artwork.find(electric ? capture.guitar : Lowercase(capture.microphone));
+          if (it == artwork.end()) continue;
           const auto& art = it->second;
           const auto& src = art.visible;
           const float scale = std::min(area.W() / src.W(), area.H() / src.H());
@@ -417,7 +477,12 @@ PukeAcoustic::PukeAcoustic(const InstanceInfo& info) : Plugin(info, MakeConfig(N
       g->AttachControl(new IVKnobControl(IRECT(38,y+36,131,y+118), i ? LevelB : LevelA, "Level", style));
       g->AttachControl(new IVKnobControl(IRECT(140,y+36,233,y+118), i ? PanB : PanA, "Pan", style));
     }
-    g->AttachControl(new IVKnobControl(IRECT(247, 282, 350, 364), DryMix, "Dry Mix", style));
+    const IRECT dryMixBounds(247, 282, 350, 364);
+    g->AttachControl(new ILambdaControl(dryMixBounds.GetPadded(3.f),
+      [panelTan](ILambdaControl*, IGraphics& ctx, IRECT& bounds) {
+        ctx.FillRoundRect(panelTan, bounds, 6.f);
+      }, 0, false, false, kNoParameter, true))->SetIgnoreMouse(true);
+    g->AttachControl(new IVKnobControl(dryMixBounds, DryMix, "Dry Mix", buttonStyle));
     g->AttachControl(new IVToggleControl(IRECT(36,375,185,421), InvertB, "B polarity", toggleStyle, "Normal", "Inverted"));
     g->AttachControl(new IVToggleControl(IRECT(200,375,352,421), Bypass, "IR processing", toggleStyle, "Active", "Bypassed"));
     const int settingsStart = g->NControls() + 1;
