@@ -30,7 +30,7 @@ def check_preset(path, captures):
     chunk = data[FXP_HEADER.size:]
     offset = 8 if chunk.startswith(b"tffp") else 0  # Optional iPlug version header.
     version, = struct.unpack_from("<i", chunk, offset)
-    if version not in (1, 2) or count != {1: 6, 2: 7}[version]:
+    if count != {1: 6, 2: 7, 3: 8}.get(version):
         raise ValueError("unsupported Acoustic state version or parameter count")
     offset += 4
     for _ in range(2):

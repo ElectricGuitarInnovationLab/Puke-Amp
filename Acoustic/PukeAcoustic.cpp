@@ -15,13 +15,38 @@ namespace
 {
 const IColor panelBrown(255, 25, 22, 20);
 
-enum { LevelA, PanA, LevelB, PanB, InvertB, Bypass, DryMix, NumParams };
+enum { LevelA, PanA, LevelB, PanB, InvertB, Bypass, DryMix, MakeupGain, NumParams };
 
 constexpr char externalPrefix[] = "external://";
 constexpr char libraryPrefix[] = "library://";
 constexpr char irCategory[] = "IR";
-constexpr int stateVersion = 2;
+constexpr int stateVersion = 3;
 using nam_library::PathString;
+
+class MakeupKnob final : public IVKnobControl
+{
+public:
+  MakeupKnob(const IRECT& bounds, const IVStyle& style, const IBitmap& bitmap)
+    : IVKnobControl(bounds, MakeupGain, "Makeup Gain", style, true), mBitmap(bitmap) {}
+
+  void DrawWidget(IGraphics& g) override
+  {
+    if (!mBitmap.IsValid())
+    {
+      IVKnobControl::DrawWidget(g);
+      return;
+    }
+    const float radius = GetRadius();
+    g.PathTransformSave();
+    g.PathTransformTranslate(mWidgetBounds.MW(), mWidgetBounds.MH());
+    g.PathTransformRotate(mAngle1 + static_cast<float>(GetValue()) * (mAngle2 - mAngle1));
+    g.DrawFittedBitmap(mBitmap, IRECT(-radius, -radius, radius, radius));
+    g.PathTransformRestore();
+  }
+
+private:
+  IBitmap mBitmap;
+};
 
 std::vector<fs::path> ListFiles(const fs::path& root, const char* extension)
 {
@@ -304,6 +329,8 @@ PukeAcoustic::PukeAcoustic(const InstanceInfo& info) : Plugin(info, MakeConfig(N
 
   GetParam(DryMix)->InitDouble("Dry Mix", 0., 0., 100., 1., "%");
 
+  GetParam(MakeupGain)->InitGain("Makeup Gain", 24., -24., 24., 0.1);
+
   WDL_String support;
   AppSupportPath(support, false);
   if (support.GetLength())
@@ -477,12 +504,15 @@ PukeAcoustic::PukeAcoustic(const InstanceInfo& info) : Plugin(info, MakeConfig(N
       g->AttachControl(new IVKnobControl(IRECT(38,y+36,131,y+118), i ? LevelB : LevelA, "Level", style));
       g->AttachControl(new IVKnobControl(IRECT(140,y+36,233,y+118), i ? PanB : PanA, "Pan", style));
     }
-    const IRECT dryMixBounds(247, 282, 350, 364);
-    g->AttachControl(new ILambdaControl(dryMixBounds.GetPadded(3.f),
+    const IRECT mixPanel(244, 279, 353, 367);
+    g->AttachControl(new ILambdaControl(mixPanel,
       [panelTan](ILambdaControl*, IGraphics& ctx, IRECT& bounds) {
         ctx.FillRoundRect(panelTan, bounds, 6.f);
       }, 0, false, false, kNoParameter, true))->SetIgnoreMouse(true);
-    g->AttachControl(new IVKnobControl(dryMixBounds, DryMix, "Dry Mix", buttonStyle));
+    const auto mixStyle = buttonStyle.WithLabelText(buttonStyle.labelText.WithSize(10.f))
+                                     .WithValueText(buttonStyle.valueText.WithSize(11.f));
+    g->AttachControl(new MakeupKnob(IRECT(245, 289, 303, 357), mixStyle, g->LoadBitmap("Knurled_Knob.png")));
+    g->AttachControl(new IVKnobControl(IRECT(303, 289, 352, 357), DryMix, "Dry Mix", mixStyle));
     g->AttachControl(new IVToggleControl(IRECT(36,375,185,421), InvertB, "B polarity", toggleStyle, "Normal", "Inverted"));
     g->AttachControl(new IVToggleControl(IRECT(200,375,352,421), Bypass, "IR processing", toggleStyle, "Active", "Bypassed"));
     const int settingsStart = g->NControls() + 1;
@@ -504,7 +534,7 @@ PukeAcoustic::PukeAcoustic(const InstanceInfo& info) : Plugin(info, MakeConfig(N
     };
     label(34, PLUG_NAME " Settings");
     label(79, "Input calibration: direct mono piezo input");
-    label(109, "Output mode: raw IR mix");
+    label(109, "Output: IR makeup gain, then dry blend");
     g->AttachControl(new ILambdaControl(IRECT(32,144,595,199), [this, text](ILambdaControl*, IGraphics& ctx, IRECT& bounds) {
       for (int i = 0; i < 2; ++i)
         ctx.DrawText(text, ((i ? "IR B: " : "IR A: ") + CaptureLabel(Selection(i))).c_str(), bounds.SubRectVertical(2,i));
@@ -722,10 +752,11 @@ void PukeAcoustic::ProcessBlock(sample** inputs, sample** outputs, int frames)
   if (!frames || !channels) return;
   auto* input = NInChansConnected() ? inputs[0] : outputs[0];
   if (!NInChansConnected()) std::fill_n(input, frames, 0.);
+  const double makeupDB = GetParam(MakeupGain)->Value();
   const double signB = GetParam(InvertB)->Bool() ? -1. : 1.;
   const std::array<nam_cabinet::Mixer::Mix, 2> mix{{
-    {DBToAmp(GetParam(LevelA)->Value()), GetParam(PanA)->Value() / 100.},
-    {signB * DBToAmp(GetParam(LevelB)->Value()), GetParam(PanB)->Value() / 100.}
+    {DBToAmp(GetParam(LevelA)->Value() + makeupDB), GetParam(PanA)->Value() / 100.},
+    {signB * DBToAmp(GetParam(LevelB)->Value() + makeupDB), GetParam(PanB)->Value() / 100.}
   }};
   mMixer.Process(input, outputs, channels, frames, mix, !GetParam(Bypass)->Bool(),
                  GetParam(DryMix)->Value() / 100.);
@@ -759,7 +790,7 @@ int PukeAcoustic::UnserializeState(const IByteChunk& chunk, int pos)
 {
   int version = 0;
   pos = chunk.Get(&version, pos);
-  if (pos < 0 || (version != 1 && version != stateVersion)) return -1;
+  if (pos < 0 || version < 1 || version > stateVersion) return -1;
   nam_cabinet::Mixer::Changes changes;
   try
   {
@@ -780,7 +811,7 @@ int PukeAcoustic::UnserializeState(const IByteChunk& chunk, int pos)
   {
     return -1;
   }
-  const int count = version == 1 ? DryMix : NumParams;
+  const int count = version == 1 ? DryMix : (version == 2 ? MakeupGain : NumParams);
   std::array<double, NumParams> values{};
   for (int i = 0; i < count; ++i)
   {

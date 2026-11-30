@@ -1,12 +1,12 @@
 # Puke Amp: Acoustic
 
-A mono piezo input feeds two parallel impulse responses. Slot A opens with Universal. Each slot has its own capture menu, level (−60 to +12 dB) and pan. Selecting None clears a slot. Two empty slots or IR Bypass pass the input through. Pan applies on stereo outputs. The DAW session stores both library-relative capture names and all seven mix parameters. Dry Mix blends the direct piezo signal into both outputs, from 0% (IR mix) to 100% (direct). Earlier sessions recall with Dry Mix at 0%.
+A mono piezo input feeds two parallel impulse responses. Slot A opens with Universal. Each slot has its own capture menu, level (−60 to +12 dB) and pan. Selecting None clears a slot. Two empty slots or IR Bypass pass the input through. Pan applies on stereo outputs. The DAW session stores both library-relative capture names and all eight mix parameters. Dry Mix blends the direct piezo signal into both outputs, from 0% (IR mix) to 100% (direct). Makeup Gain trims both IR paths from −24 to +24 dB before the dry blend and defaults to +24 dB. The direct signal always bypasses this gain. Sessions and presets saved before Makeup Gain recall at 0 dB to preserve their level. Those saved before Dry Mix recall with Dry Mix at 0%.
 
 ## IR library and presets
 
 Each IR menu can load a mono WAV directly into that slot or import a WAV or folder of WAVs into My IR Library. Folder import scans subfolders and copies valid captures into the shared acoustic user library. Both slots can browse these copies. Direct loads reference the source file, so keep that WAV at its original path for recall.
 
-Use the Presets menu to open or save an Acoustic `.fxp` file. Files in the default save folder show up in the menu. A preset stores both IR selections and the full mix, including Dry Mix. Imported IRs resolve relative to the acoustic user library.
+Use the Presets menu to open or save an Acoustic `.fxp` file. Files in the default save folder show up in the menu. A preset stores both IR selections and the full mix, including Dry Mix and Makeup Gain. Imported IRs resolve relative to the acoustic user library.
 
 The **Factory Presets** submenu reads from the installed Acoustic bundle. Add portable FXPs under [Models/Instruments/Presets](../Models/Instruments/Presets), using bundled IRs in each populated slot. New files and subfolders are picked up by the next build. Check references from the repository root with `python3 Acoustic/validate_factory_presets.py`. Native packaging also runs this check against each staged Acoustic bundle.
 

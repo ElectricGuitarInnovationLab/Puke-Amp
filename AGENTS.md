@@ -65,6 +65,9 @@ finish the block.
   describes the product release and `STATE_VERSION_STR` describes the saved
   state format. Exercise old and new state, including an empty preset recalled
   over an active pedal or cabinet configuration.
+- Acoustic state version 3 stores IR makeup gain after Dry Mix. Recall
+  v1 and v2 Acoustic presets at unity IR trim and check new preset recall
+  with a non-default trim.
 - Factory presets use references under bundled `Models`. User-library references
   resolve against the shared library root. The preset loader also handles older
   bundled paths. Preserve portable references and recall behavior when working
