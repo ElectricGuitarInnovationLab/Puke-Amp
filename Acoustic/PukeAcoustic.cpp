@@ -15,12 +15,12 @@ namespace
 {
 const IColor panelBrown(255, 25, 22, 20);
 
-enum { LevelA, PanA, LevelB, PanB, InvertB, Bypass, DryMix, MakeupGain, NumParams };
+enum { LevelA, PanA, LevelB, PanB, InvertB, Bypass, DryWet, MakeupGain, NumParams };
 
 constexpr char externalPrefix[] = "external://";
 constexpr char libraryPrefix[] = "library://";
 constexpr char irCategory[] = "IR";
-constexpr int stateVersion = 3;
+constexpr int stateVersion = 4;
 using nam_library::PathString;
 
 class MakeupKnob final : public IVKnobControl
@@ -327,7 +327,7 @@ PukeAcoustic::PukeAcoustic(const InstanceInfo& info) : Plugin(info, MakeConfig(N
   GetParam(InvertB)->InitBool("B Invert polarity", false);
   GetParam(Bypass)->InitBool("IR Bypass", false);
 
-  GetParam(DryMix)->InitDouble("Dry Mix", 0., 0., 100., 1., "%");
+  GetParam(DryWet)->InitDouble("Dry/Wet", 90., 0., 100., 1., "%");
 
   GetParam(MakeupGain)->InitGain("Makeup Gain", 24., -24., 24., 0.1);
 
@@ -512,7 +512,7 @@ PukeAcoustic::PukeAcoustic(const InstanceInfo& info) : Plugin(info, MakeConfig(N
     const auto mixStyle = buttonStyle.WithLabelText(buttonStyle.labelText.WithSize(10.f))
                                      .WithValueText(buttonStyle.valueText.WithSize(11.f));
     g->AttachControl(new MakeupKnob(IRECT(245, 289, 303, 357), mixStyle, g->LoadBitmap("Knurled_Knob.png")));
-    g->AttachControl(new IVKnobControl(IRECT(303, 289, 352, 357), DryMix, "Dry Mix", mixStyle));
+    g->AttachControl(new IVKnobControl(IRECT(303, 289, 352, 357), DryWet, "Dry/Wet", mixStyle));
     g->AttachControl(new IVToggleControl(IRECT(36,375,185,421), InvertB, "B polarity", toggleStyle, "Normal", "Inverted"));
     g->AttachControl(new IVToggleControl(IRECT(200,375,352,421), Bypass, "IR processing", toggleStyle, "Active", "Bypassed"));
     const int settingsStart = g->NControls() + 1;
@@ -759,7 +759,7 @@ void PukeAcoustic::ProcessBlock(sample** inputs, sample** outputs, int frames)
     {signB * DBToAmp(GetParam(LevelB)->Value() + makeupDB), GetParam(PanB)->Value() / 100.}
   }};
   mMixer.Process(input, outputs, channels, frames, mix, !GetParam(Bypass)->Bool(),
-                 GetParam(DryMix)->Value() / 100.);
+                 1. - GetParam(DryWet)->Value() / 100.);
 }
 
 void PukeAcoustic::OnIdle()
@@ -811,13 +811,15 @@ int PukeAcoustic::UnserializeState(const IByteChunk& chunk, int pos)
   {
     return -1;
   }
-  const int count = version == 1 ? DryMix : (version == 2 ? MakeupGain : NumParams);
+  const int count = version == 1 ? DryWet : (version == 2 ? MakeupGain : NumParams);
   std::array<double, NumParams> values{};
   for (int i = 0; i < count; ++i)
   {
     pos = chunk.Get(&values[i], pos);
     if (pos < 0 || !std::isfinite(values[i])) return -1;
   }
+  // Older chunks store percent dry, with zero dry implicit in version 1.
+  if (version < 4) values[DryWet] = 100. - values[DryWet];
   if (mMixer.Select(changes).status != nam_cabinet::Mixer::Status::SUCCESS) return -1;
   for (int i = 0; i < NumParams; ++i) GetParam(i)->Set(values[i]);
   OnParamReset(kPresetRecall);
