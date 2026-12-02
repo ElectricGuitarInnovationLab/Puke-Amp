@@ -22,6 +22,7 @@ acoustic_archs="arm64;x86_64"
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --bundle-only) bundle_only=1; shift ;;
+    --bundles-only) bundle_only=2; shift ;;
     --arch)
       case "${2:-}" in
         universal) build_archs=("ARCHS=arm64 x86_64" ONLY_ACTIVE_ARCH=NO); acoustic_archs="arm64;x86_64" ;;
@@ -112,6 +113,11 @@ cmake -S "${repository_dir}/Acoustic" -B "${acoustic_build}" \
   -DCMAKE_OSX_DEPLOYMENT_TARGET=10.15
 cmake --build "${acoustic_build}" --config Release --parallel 2
 python3 "${repository_dir}/Acoustic/validate_factory_presets.py" "${acoustic_vst3}" "${acoustic_au}"
+
+if [[ "${bundle_only}" == 2 ]]; then
+  printf 'Built %s\n' "${plugin_path}" "${acoustic_vst3}" "${acoustic_au}"
+  exit 0
+fi
 
 plugins=("${plugin_path}" "${acoustic_vst3}" "${acoustic_au}")
 sign_args=(--force)

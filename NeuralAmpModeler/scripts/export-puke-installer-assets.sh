@@ -19,7 +19,7 @@ if [[ "$(uname -s)" != Darwin ]]; then
   echo 'error: run this command in macOS Terminal on the Mac with Xcode and Developer ID credentials, outside the Linux container.' >&2
   exit 1
 fi
-for tool in python3 xcodebuild codesign security xcrun ditto lipo otool; do
+for tool in python3 cmake xcodebuild codesign security xcrun ditto lipo otool; do
   command -v "$tool" >/dev/null || { echo "error: required tool missing: $tool" >&2; exit 1; }
 done
 # Match the existing signing helper's configuration, and fail before building.
@@ -43,32 +43,42 @@ output="${repo}/dist/puke-installer-assets/packaging/vendor/puke-amp"
 mkdir -p "$output"
 work="$(mktemp -d "${output}/.macos.XXXXXX")"
 trap 'rm -rf "$work"' EXIT
-"${script_dir}/make-vst3-mac.sh" --bundle-only --arch "$arch"
-bundle="${work}/staging/Puke Amp.vst3"
-mkdir -p "${work}/staging" "${work}/macos" "${work}/extracted"
-# ditto preserves executable modes and internal symlinks.
-source_bundle="$(cd "${repo}/NeuralAmpModeler/build-vst3/mac/products/Puke Amp.vst3" && pwd -P)"
-ditto "$source_bundle" "$bundle"
-python3 "$helper" stage --bundle "$bundle"
-python3 "$helper" mac-check --bundle "$bundle" --arch "$arch"
-PLUGIN_BUNDLE="$bundle" OUTPUT_DIR="${work}/signing" REQUIRE_DEVELOPER_ID=1 \
-  IDENTITY="$IDENTITY" NOTARY_PROFILE="$NOTARY_PROFILE" \
-  "${repo}/CodesigningScripts/codesign-puke-amp.sh"
+"${script_dir}/make-vst3-mac.sh" --bundles-only --arch "$arch"
+build="${repo}/NeuralAmpModeler/build-vst3/mac"
 verify() {
   python3 "$helper" mac-check --bundle "$1" --arch "$arch"
   codesign --verify --deep --strict "$1"
   codesign --verify --strict -R '=anchor apple generic and certificate leaf[field.1.2.840.113635.100.6.1.13] exists' "$1"
   xcrun stapler validate "$1"
 }
-verify "$bundle"
-archive="${work}/macos/Puke-Amp-${version}-macOS.zip"
-# Avoid a second top-level __MACOSX metadata directory. The extracted ticket is
-# verified below, so a ticket lost by archive creation can never be exported.
-ditto -c -k --norsrc --noextattr --keepParent "$bundle" "$archive"
-ditto -x -k "$archive" "${work}/extracted"
-python3 "$helper" archive-check --bundle "$bundle" --archive "$archive" --extracted "${work}/extracted"
-verify "${work}/extracted/Puke Amp.vst3"
-python3 "$helper" manifest --bundle "${work}/extracted/Puke Amp.vst3" --archive "$archive" --platform macos --arch "$arch"
+export_bundle() {
+  local source=$1 destination=$2 archive_name=$3
+  local name="${source##*/}"
+  local bundle="${work}/staging/${name}"
+  local extracted="${work}/extracted/${name}"
+  local archive="${destination}/${archive_name}"
+  mkdir -p "${work}/staging" "$destination" "$extracted"
+  # Xcode can leave a symlink from its products directory to the built bundle.
+  source="$(cd "$source" && pwd -P)" || return
+  ditto "$source" "$bundle"
+  python3 "$helper" stage --bundle "$bundle"
+  python3 "$helper" mac-check --bundle "$bundle" --arch "$arch"
+  PLUGIN_BUNDLE="$bundle" OUTPUT_DIR="${work}/signing/${name}" REQUIRE_DEVELOPER_ID=1 \
+    IDENTITY="$IDENTITY" NOTARY_PROFILE="$NOTARY_PROFILE" \
+    "${repo}/CodesigningScripts/codesign-puke-amp.sh"
+  verify "$bundle"
+  ditto -c -k --norsrc --noextattr --keepParent "$bundle" "$archive"
+  ditto -x -k "$archive" "$extracted"
+  python3 "$helper" archive-check --bundle "$bundle" --archive "$archive" --extracted "$extracted"
+  verify "${extracted}/${name}"
+  python3 "$helper" manifest --bundle "${extracted}/${name}" --archive "$archive" --platform macos --arch "$arch"
+}
+
+export_bundle "${build}/products/Puke Amp.vst3" "${work}/macos" "Puke-Amp-${version}-macOS.zip"
+export_bundle "${build}/acoustic/products/PukeAcoustic.vst3" "${work}/macos/acoustic/vst3" \
+  "Puke-Amp-Acoustic-${version}-macOS-VST3.zip"
+export_bundle "${build}/acoustic/products/PukeAcoustic.component" "${work}/macos/acoustic/auv2" \
+  "Puke-Amp-Acoustic-${version}-macOS-AUv2.zip"
 # Publish only a verified platform folder. Other platforms are untouched.
 if [[ -e "${output}/macos" ]]; then mv "${output}/macos" "${work}/previous"; fi
 if ! mv "${work}/macos" "${output}/macos"; then

@@ -1,10 +1,8 @@
-# Prebuilt VST3 inputs for Puke's installer
+# Prebuilt plug-in inputs for Puke's installer
 
-These commands export only a release-signed **Puke Amp.vst3** bundle and a
-manifest. They do not create an Amp installer, tag, commit, GitHub release, or
-write to the sibling Puke repository. Existing release commands retain their
-default behavior. Puke Amp's version comes from `NeuralAmpModeler/config.h`,
-independently of Puke's version; `STATE_VERSION_STR` is not the product version.
+The macOS command exports release-signed Puke Amp VST3 and Puke Amp: Acoustic
+VST3 and AUv2 bundles. The Windows command exports Puke Amp VST3. Both products
+use the release version from `NeuralAmpModeler/config.h`.
 
 ## Prerequisites
 
@@ -53,8 +51,8 @@ export IDENTITY='Developer ID Application: Your Organization (TEAMID)'
 ```
 
 `--arch arm64` and `--arch x86_64` are also supported. Universal exports require
-both actual Mach-O slices. The exporter builds the Release VST3, stages the
-complete bundle and resources, verifies versions and architectures, then invokes
+both actual Mach-O slices. The exporter builds all three Release bundles, stages
+their resources, verifies versions and architectures, then invokes
 the existing Developer ID signing/notarization/stapling helper. It checks the
 Apple Developer ID certificate requirement, strict recursive signatures and the
 stapled ticket before and after creating/extracting the final ZIP. Nested Mach-O
@@ -118,6 +116,13 @@ dist/puke-installer-assets/packaging/vendor/puke-amp/
   macos/
     manifest.json
     Puke-Amp-<version>-macOS.zip
+    acoustic/
+      vst3/
+        manifest.json
+        Puke-Amp-Acoustic-<version>-macOS-VST3.zip
+      auv2/
+        manifest.json
+        Puke-Amp-Acoustic-<version>-macOS-AUv2.zip
   windows-x64/
     manifest.json
     Puke-Amp-<version>-Windows-x64.zip
@@ -128,14 +133,20 @@ are retained on build/signing/verification failure; other platforms are untouche
 Temporary working directories are removed on exit. Do not run two exports for
 the same platform concurrently.
 
-Each ZIP contains exactly one top-level `Puke Amp.vst3`, including all original
-bundle contents and required dependencies. Before signing, the exporter copies
-the complete `Models` tree and adds `LICENSE`, `LicenseText.rtf`,
+Copy the entire `macos` folder to Puke's `packaging/vendor/puke-amp/macos`.
+The top-level manifest keeps the existing Puke Amp VST3 installer contract.
+Installing the Acoustic bundles requires Puke's packager to consume the two
+manifests under `acoustic`.
+
+Each ZIP contains one top-level plug-in bundle with its required dependencies.
+Before signing, the exporter copies the complete `Models` tree into Puke Amp VST3
+and adds `LICENSE`, `LicenseText.rtf`,
 `ASSETS_LICENSE.md`, `THIRD_PARTY.md`, and `ThirdPartyNotices.txt` under
 `Contents/Resources`. Validation compares all shipped models, pedal models, IRs,
 factory presets, and notices with source hashes, rejects external/broken symlinks,
 credentials/build intermediates and absolute developer paths in factory presets.
-Factory presets must retain portable asset references.
+Acoustic keeps its CMake-staged resources and adds the same notices. Validation
+checks its WAV contents and factory preset IR references.
 
 A fresh extraction must match the signed bundle byte for byte, including internal
 symlinks and (on macOS) POSIX permissions. Windows ZIP creation includes hidden

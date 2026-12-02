@@ -10,10 +10,15 @@ import re
 import shutil
 import stat
 import subprocess
+import sys
 import zipfile
 
 REPO = Path(__file__).resolve().parents[2]
 BUNDLE = 'Puke Amp.vst3'
+ACOUSTIC_IDS = {
+    'PukeAcoustic.vst3': 'org.theRATLAB.vst3.PukeAcoustic',
+    'PukeAcoustic.component': 'org.theRATLAB.audiounit.PukeAcoustic',
+}
 NOTICES = ('LICENSE', 'LicenseText.rtf', 'ASSETS_LICENSE.md', 'THIRD_PARTY.md')
 
 
@@ -49,10 +54,11 @@ def digest(path):
 def stage(bundle):
     resources = bundle / 'Contents/Resources'
     resources.mkdir(parents=True, exist_ok=True)
-    models = resources / 'Models'
-    if models.exists():
-        shutil.rmtree(models)
-    shutil.copytree(REPO / 'Models', models, symlinks=True)
+    if bundle.name not in ACOUSTIC_IDS:
+        models = resources / 'Models'
+        if models.exists():
+            shutil.rmtree(models)
+        shutil.copytree(REPO / 'Models', models, symlinks=True)
     for name in NOTICES:
         shutil.copy2(REPO / name, resources / name)
     shutil.copy2(REPO / 'NeuralAmpModeler/installer/ThirdPartyNotices.txt', resources)
@@ -61,13 +67,19 @@ def stage(bundle):
 
 def validate_resources(bundle):
     resources = bundle / 'Contents/Resources'
-    for category, extension in [('Amp', '.nam'), ('FX', '.nam'), ('IR', '.wav'), ('Presets', '.fxp')]:
-        source = REPO / 'Models' / category
-        if not any(source.rglob('*' + extension)):
-            raise ValueError(f'Missing source assets: {category}')
-    sources = [(p, resources / 'Models' / p.relative_to(REPO / 'Models'))
-               for p in (REPO / 'Models').rglob('*') if p.is_file()]
-    sources += [(REPO / name, resources / name) for name in NOTICES]
+    sources = [(REPO / name, resources / name) for name in NOTICES]
+    if bundle.name in ACOUSTIC_IDS:
+        subprocess.run([sys.executable, str(REPO / 'Acoustic/validate_factory_presets.py'), str(bundle)], check=True)
+        instruments = REPO / 'Models/Instruments'
+        sources += [(p, resources / 'Models/Instruments' / p.relative_to(instruments))
+                    for p in instruments.rglob('*') if p.is_file() and p.suffix.lower() == '.wav']
+    else:
+        for category, extension in [('Amp', '.nam'), ('FX', '.nam'), ('IR', '.wav'), ('Presets', '.fxp')]:
+            source = REPO / 'Models' / category
+            if not any(source.rglob('*' + extension)):
+                raise ValueError(f'Missing source assets: {category}')
+        sources += [(p, resources / 'Models' / p.relative_to(REPO / 'Models'))
+                    for p in (REPO / 'Models').rglob('*') if p.is_file()]
     sources += [(REPO / 'NeuralAmpModeler/installer/ThirdPartyNotices.txt', resources / 'ThirdPartyNotices.txt')]
     for source, target in sources:
         if not target.is_file() or digest(source) != digest(target):
@@ -87,6 +99,8 @@ def validate_resources(bundle):
 
 def mac_architectures(bundle, requested):
     plist = plistlib.loads((bundle / 'Contents/Info.plist').read_bytes())
+    if bundle.name in ACOUSTIC_IDS and plist.get('CFBundleIdentifier') != ACOUSTIC_IDS[bundle.name]:
+        raise ValueError(f'Unexpected Acoustic bundle identifier: {bundle}')
     for field in ('CFBundleShortVersionString', 'CFBundleVersion'):
         if plist.get(field) != version():
             raise ValueError(f'Built {field} does not match config.h')
@@ -145,16 +159,17 @@ def inventory(bundle):
 
 
 def check_archive(archive, original, extracted):
+    bundle_name = original.name if original.name in ACOUSTIC_IDS else BUNDLE
     with zipfile.ZipFile(archive) as z:
         for entry in z.infolist():
             parts = entry.filename.rstrip('/').split('/')
-            if parts[0] != BUNDLE or '..' in parts or '\\' in entry.filename:
+            if parts[0] != bundle_name or '..' in parts or '\\' in entry.filename:
                 raise ValueError(f'Unexpected ZIP entry: {entry.filename}')
-    if sorted(p.name for p in extracted.iterdir()) != [BUNDLE]:
-        raise ValueError('ZIP must extract to exactly one Puke Amp.vst3 bundle')
-    if inventory(original) != inventory(extracted / BUNDLE):
+    if sorted(p.name for p in extracted.iterdir()) != [bundle_name]:
+        raise ValueError(f'ZIP must extract to exactly one {bundle_name} bundle')
+    if inventory(original) != inventory(extracted / bundle_name):
         raise ValueError('Archive round trip changed bundle contents, permissions, or symlinks')
-    validate_resources(extracted / BUNDLE)
+    validate_resources(extracted / bundle_name)
 
 
 def pack_windows(bundle, archive):
@@ -227,9 +242,12 @@ def main():
     elif args.command == 'manifest':
         # Native callers invoke this only after signature/ticket round-trip validation.
         architectures = mac_architectures(args.bundle, args.arch) if args.platform == 'macos' else ['x86_64']
-        result = dict(schema_version=1, product='Puke Amp', version=version(), platform=args.platform,
+        acoustic = args.platform == 'macos' and args.bundle.name in ACOUSTIC_IDS
+        result = dict(schema_version=1, product='Puke Amp: Acoustic' if acoustic else 'Puke Amp',
+                      version=version(), platform=args.platform,
                       architectures=architectures, archive=args.archive.name, sha256=digest(args.archive),
-                      bundle_name=BUNDLE, signed=True, notarized=args.platform == 'macos')
+                      bundle_name=args.bundle.name if acoustic else BUNDLE,
+                      signed=True, notarized=args.platform == 'macos')
         (args.archive.parent / 'manifest.json').write_text(json.dumps(result, indent=2) + '\n')
 
 

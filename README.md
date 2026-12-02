@@ -358,8 +358,9 @@ All trademarks, trade names, and product names are the property of their respect
 ### Exporting prebuilt assets for Puke's installer
 
 Use the dedicated [installer asset export commands](NeuralAmpModeler/installer/PUKE_INSTALLER_ASSETS.md)
-to create release-signed VST3 ZIPs and manifests in
-`dist/puke-installer-assets/packaging/vendor/puke-amp/`. On the signing Mac:
+to create release-signed ZIPs and manifests in
+`dist/puke-installer-assets/packaging/vendor/puke-amp/`. The macOS export
+includes Puke Amp VST3 and Puke Amp: Acoustic VST3 and AUv2. On the signing Mac:
 
 ```sh
 ./NeuralAmpModeler/scripts/export-puke-installer-assets.sh --arch universal
