@@ -115,7 +115,7 @@ The original GitHub Actions workflows in the Neural Amp Modeler project also ser
 
 ### Building the plugins
 
-Use **Actions → Build Puke Amp and Acoustic → Run workflow** on GitHub. Download the `Puke-Amp-Plugins-macOS` or `Puke-Amp-Plugins-Windows` artifact. Each ZIP includes both VST3 bundles. The macOS ZIP also includes the Acoustic AUv2 bundle, and the Windows artifact includes a test installer.
+Use **Actions → Build Puke Amp and Acoustic → Run workflow** on GitHub. Download the `Puke-Amp-Plugins-macOS` or `Puke-Amp-Plugins-Windows` artifact. Each ZIP includes both VST3 bundles. The macOS ZIP also includes both AUv2 bundles, and the Windows artifact includes a test installer.
 
 #### Compiling the VST3 locally on macOS
 
@@ -184,7 +184,7 @@ scripts using relative paths:
 ```
 
 These dependency commands normally need to be run only once. Then, from the repository root, compile,
-ad-hoc sign, and package the VST3:
+ad-hoc sign, and package both plug-ins in VST3 and AUv2 formats:
 
 ```sh
 ./NeuralAmpModeler/scripts/make-vst3-mac.sh
@@ -201,6 +201,7 @@ Successful builds produce:
 
 ```text
 NeuralAmpModeler/build-vst3/mac/products/Puke Amp.vst3
+NeuralAmpModeler/build-vst3/mac/products/Puke Amp.component
 NeuralAmpModeler/build-vst3/mac/acoustic/products/PukeAcoustic.vst3
 NeuralAmpModeler/build-vst3/mac/acoustic/products/PukeAcoustic.component
 NeuralAmpModeler/build-vst3/mac/Puke-Amp-<version>-macOS.zip
@@ -360,7 +361,7 @@ All trademarks, trade names, and product names are the property of their respect
 Use the dedicated [installer asset export commands](NeuralAmpModeler/installer/PUKE_INSTALLER_ASSETS.md)
 to create release-signed ZIPs and manifests in
 `dist/puke-installer-assets/packaging/vendor/puke-amp/`. The macOS export
-includes Puke Amp VST3 and Puke Amp: Acoustic VST3 and AUv2. On the signing Mac:
+includes VST3 and AUv2 for both Puke Amp and Puke Amp: Acoustic. On the signing Mac:
 
 ```sh
 ./NeuralAmpModeler/scripts/export-puke-installer-assets.sh --arch universal

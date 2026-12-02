@@ -1,7 +1,7 @@
 # Prebuilt plug-in inputs for Puke's installer
 
-The macOS command exports release-signed Puke Amp VST3 and Puke Amp: Acoustic
-VST3 and AUv2 bundles. The Windows command exports Puke Amp VST3. Both products
+The macOS command exports release-signed VST3 and AUv2 bundles for Puke Amp and
+Puke Amp: Acoustic. The Windows command exports Puke Amp VST3. Both products
 use the release version from `NeuralAmpModeler/config.h`.
 
 ## Prerequisites
@@ -51,7 +51,7 @@ export IDENTITY='Developer ID Application: Your Organization (TEAMID)'
 ```
 
 `--arch arm64` and `--arch x86_64` are also supported. Universal exports require
-both actual Mach-O slices. The exporter builds all three Release bundles, stages
+both actual Mach-O slices. The exporter builds all four Release bundles, stages
 their resources, verifies versions and architectures, then invokes
 the existing Developer ID signing/notarization/stapling helper. It checks the
 Apple Developer ID certificate requirement, strict recursive signatures and the
@@ -116,6 +116,9 @@ dist/puke-installer-assets/packaging/vendor/puke-amp/
   macos/
     manifest.json
     Puke-Amp-<version>-macOS.zip
+    auv2/
+      manifest.json
+      Puke-Amp-<version>-macOS-AUv2.zip
     acoustic/
       vst3/
         manifest.json
@@ -135,11 +138,12 @@ the same platform concurrently.
 
 Copy the entire `macos` folder to Puke's `packaging/vendor/puke-amp/macos`.
 The top-level manifest keeps the existing Puke Amp VST3 installer contract.
-Installing the Acoustic bundles requires Puke's packager to consume the two
-manifests under `acoustic`.
+Puke's packager can consume the additional manifests under `auv2` and `acoustic`.
+Install `Puke Amp.component` in `/Library/Audio/Plug-Ins/Components`. Its bundle
+identifier is `org.theRATLAB.audiounit.PukeAmp`.
 
 Each ZIP contains one top-level plug-in bundle with its required dependencies.
-Before signing, the exporter copies the complete `Models` tree into Puke Amp VST3
+Before signing, the exporter copies the complete `Models` tree into both Puke Amp bundles
 and adds `LICENSE`, `LicenseText.rtf`,
 `ASSETS_LICENSE.md`, `THIRD_PARTY.md`, and `ThirdPartyNotices.txt` under
 `Contents/Resources`. Validation compares all shipped models, pedal models, IRs,

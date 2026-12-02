@@ -60,7 +60,12 @@ def main():
     models_dst = os.path.join(dst, "Models")
     if os.path.exists(models_src):
         print("copying Models to " + models_dst)
-        shutil.copytree(models_src, models_dst, dirs_exist_ok=True)
+        shutil.copytree(models_src, models_dst, dirs_exist_ok=True,
+                        ignore=shutil.ignore_patterns(".DS_Store"))
+        # Remove Finder metadata left in incremental builds before signing.
+        for folder, _, files in os.walk(models_dst):
+            if ".DS_Store" in files:
+                os.remove(os.path.join(folder, ".DS_Store"))
 
 
 if __name__ == "__main__":

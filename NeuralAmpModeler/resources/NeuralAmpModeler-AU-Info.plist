@@ -28,7 +28,7 @@
 	<key>CFBundleDevelopmentRegion</key>
 	<string>English</string>
 	<key>CFBundleExecutable</key>
-	<string>PukeAmp</string>
+	<string>$(EXECUTABLE_NAME)</string>
 	<key>CFBundleGetInfoString</key>
 	<string>Puke Amp v0.3.9 Copyright 2026 Puke Amp and contributors</string>
 	<key>CFBundleIdentifier</key>

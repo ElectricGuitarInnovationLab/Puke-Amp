@@ -127,7 +127,7 @@ jobs:
           chmod 600 "${key_path}"
           echo "APPLE_NOTARY_KEY_PATH=${key_path}" >> "${GITHUB_ENV}"
 
-      - name: Build, sign, and notarize package
+      - name: Build VST3 and AUv2, sign, and notarize package
         run: NeuralAmpModeler/scripts/make-vst3-mac.sh
 
       - name: Upload macOS release asset

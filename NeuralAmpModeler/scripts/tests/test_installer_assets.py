@@ -1,7 +1,9 @@
 import importlib.util
+import json
 import os
 from pathlib import Path
 import plistlib
+import shutil
 import tempfile
 import unittest
 from unittest.mock import patch
@@ -117,6 +119,31 @@ class InstallerAssetsTests(unittest.TestCase):
             plist.write_bytes(plistlib.dumps(dict(CFBundleVersion='0.0.1')))
             with self.assertRaisesRegex(ValueError, 'does not match'):
                 assets.mac_architectures(self.bundle, 'universal')
+
+    def test_amp_auv2_export_keeps_amp_resources_and_bundle_name(self):
+        bundle = self.bundle.with_name('Puke Amp.component')
+        assets.stage(bundle)
+        plist = bundle / 'Contents/Info.plist'
+        plist.write_bytes(plistlib.dumps(dict(
+            CFBundleIdentifier='org.theRATLAB.audiounit.PukeAmp',
+            CFBundleExecutable='Puke Amp', CFBundleVersion='0.2.15',
+            CFBundleShortVersionString='0.2.15',
+        )))
+        archive = self.root / 'amp-au.zip'
+        assets.pack_windows(bundle, archive)
+        extracted = self.root / 'extracted'
+        copy = extracted / bundle.name
+        shutil.copytree(bundle, copy)
+        assets.check_archive(archive, bundle, extracted)
+        argv = ['installer_assets.py', 'manifest', '--bundle', str(copy), '--archive', str(archive),
+                '--platform', 'macos', '--arch', 'universal']
+        with patch.object(assets.sys, 'argv', argv), patch.object(
+                assets.subprocess, 'check_output', side_effect=['arm64 x86_64\n', '']):
+            assets.main()
+        manifest = json.loads((self.root / 'manifest.json').read_text())
+        self.assertEqual(manifest['product'], 'Puke Amp')
+        self.assertEqual(manifest['bundle_name'], bundle.name)
+        self.assertEqual(manifest['sha256'], assets.digest(archive))
 
 
 if __name__ == '__main__':

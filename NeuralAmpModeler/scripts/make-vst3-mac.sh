@@ -36,6 +36,7 @@ done
 build_root="${project_dir}/build-vst3/mac"
 products_dir="${build_root}/products"
 plugin_path="${products_dir}/Puke Amp.vst3"
+amp_au="${products_dir}/Puke Amp.component"
 staging_dir="${build_root}/package-root"
 acoustic_build="${build_root}/acoustic"
 acoustic_vst3="${acoustic_build}/products/PukeAcoustic.vst3"
@@ -55,6 +56,7 @@ component_packages_dir="${build_root}/component-packages"
 distribution_path="${build_root}/distribution.xml"
 installer_resources_dir="${build_root}/installer-resources"
 package_id="${MACOS_PACKAGE_ID:-org.theRATLAB.PukeAmp.VST3}"
+amp_au_id="org.theRATLAB.PukeAmp.AUv2"
 acoustic_vst3_id="org.theRATLAB.PukeAcoustic.VST3"
 acoustic_au_id="org.theRATLAB.PukeAcoustic.AUv2"
 release_build="${RELEASE_BUILD:-0}"
@@ -77,30 +79,46 @@ if [[ ! -d "${project_dir}/../iPlug2/Dependencies/IPlug/VST3_SDK" ]]; then
   exit 1
 fi
 
-# Combined installers carry matching architecture slices for both plugins.
-if [[ ${bundle_only} == 0 && -z "${build_archs[0]:-}" ]]; then
+# Combined builds carry matching architecture slices for all plug-ins.
+if [[ ${bundle_only} != 1 && -z "${build_archs[0]:-}" ]]; then
   build_archs=("ARCHS=arm64 x86_64" ONLY_ACTIVE_ARCH=NO)
 fi
+schemes=(macOS-VST3)
+amp_bundles=("${plugin_path}")
+if [[ "${bundle_only}" != 1 ]]; then
+  schemes+=(macOS-AUv2)
+  amp_bundles+=("${amp_au}")
+fi
+for bundle in "${amp_bundles[@]}"; do
+  # Older builds linked the products directory to the user's plug-in folders.
+  if [[ -L "${bundle}" ]]; then rm "${bundle}"; fi
+done
 
 # GitHub-hosted runners start from a fresh checkout. Do not pass the clean action:
 # recent Xcode versions can finish the build successfully but return code 65 when
 # cleaning a custom CONFIGURATION_BUILD_DIR outside DerivedData.
-xcodebuild \
-  -project "${project_dir}/projects/NeuralAmpModeler-macOS.xcodeproj" \
-  -xcconfig "${project_dir}/config/NeuralAmpModeler-mac.xcconfig" \
-  -target VST3 \
-  -configuration Release \
-  "SYMROOT=${build_root}/intermediates" \
-  "CONFIGURATION_BUILD_DIR=${products_dir}" \
-  CODE_SIGNING_ALLOWED=NO \
-  CODE_SIGNING_REQUIRED=NO \
-  ${build_archs[@]+"${build_archs[@]}"} \
-  build
+for scheme in "${schemes[@]}"; do
+  xcodebuild \
+    -project "${project_dir}/projects/NeuralAmpModeler-macOS.xcodeproj" \
+    -xcconfig "${project_dir}/config/NeuralAmpModeler-mac.xcconfig" \
+    -scheme "${scheme}" \
+    -configuration Release \
+    -destination 'generic/platform=macOS' \
+    -derivedDataPath "${build_root}/derived-data" \
+    "CONFIGURATION_BUILD_DIR=${products_dir}" \
+    DEPLOYMENT_LOCATION=NO \
+    CODE_SIGNING_ALLOWED=NO \
+    CODE_SIGNING_REQUIRED=NO \
+    ${build_archs[@]+"${build_archs[@]}"} \
+    build
+done
 
-if [[ ! -d "${plugin_path}" ]]; then
-  echo "error: build succeeded but ${plugin_path} was not created." >&2
-  exit 1
-fi
+for bundle in "${amp_bundles[@]}"; do
+  if [[ ! -d "${bundle}" || -L "${bundle}" ]]; then
+    echo "error: expected a local build bundle at ${bundle}." >&2
+    exit 1
+  fi
+done
 
 # The exporter stages resources and performs release signing itself.
 if [[ "${bundle_only}" == 1 ]]; then
@@ -115,11 +133,11 @@ cmake --build "${acoustic_build}" --config Release --parallel 2
 python3 "${repository_dir}/Acoustic/validate_factory_presets.py" "${acoustic_vst3}" "${acoustic_au}"
 
 if [[ "${bundle_only}" == 2 ]]; then
-  printf 'Built %s\n' "${plugin_path}" "${acoustic_vst3}" "${acoustic_au}"
+  printf 'Built %s\n' "${amp_bundles[@]}" "${acoustic_vst3}" "${acoustic_au}"
   exit 0
 fi
 
-plugins=("${plugin_path}" "${acoustic_vst3}" "${acoustic_au}")
+plugins=("${amp_bundles[@]}" "${acoustic_vst3}" "${acoustic_au}")
 sign_args=(--force)
 if [[ "${release_build}" == "1" ]]; then
   : "${MACOS_APPLICATION_SIGNING_IDENTITY:?Set MACOS_APPLICATION_SIGNING_IDENTITY for a release build.}"
@@ -171,6 +189,7 @@ if [[ "${release_build}" == "1" ]]; then
   mkdir -p "${component_packages_dir}" "${installer_resources_dir}"
   ditto "${license_path}" "${installer_resources_dir}/LicenseText.rtf"
   build_component "${plugin_path}" "${package_id}" "${version}" "/Library/Audio/Plug-Ins/VST3"
+  build_component "${amp_au}" "${amp_au_id}" "${version}" "/Library/Audio/Plug-Ins/Components"
   build_component "${acoustic_vst3}" "${acoustic_vst3_id}" "${acoustic_version}" "/Library/Audio/Plug-Ins/VST3"
   build_component "${acoustic_au}" "${acoustic_au_id}" "${acoustic_version}" "/Library/Audio/Plug-Ins/Components"
 
@@ -185,10 +204,12 @@ if [[ "${release_build}" == "1" ]]; then
   </choices-outline>
   <choice id="default" visible="false">
     <pkg-ref id="${package_id}"/>
+    <pkg-ref id="${amp_au_id}"/>
     <pkg-ref id="${acoustic_vst3_id}"/>
     <pkg-ref id="${acoustic_au_id}"/>
   </choice>
   <pkg-ref id="${package_id}" version="${version}" onConclusion="none">${package_id}.pkg</pkg-ref>
+  <pkg-ref id="${amp_au_id}" version="${version}" onConclusion="none">${amp_au_id}.pkg</pkg-ref>
   <pkg-ref id="${acoustic_vst3_id}" version="${acoustic_version}" onConclusion="none">${acoustic_vst3_id}.pkg</pkg-ref>
   <pkg-ref id="${acoustic_au_id}" version="${acoustic_version}" onConclusion="none">${acoustic_au_id}.pkg</pkg-ref>
 </installer-gui-script>

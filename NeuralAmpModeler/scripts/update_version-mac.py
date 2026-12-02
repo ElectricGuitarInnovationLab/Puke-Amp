@@ -99,7 +99,7 @@ def main():
     plistpath = find_plist(projectpath, config["BUNDLE_NAME"], "-AU-Info.plist")
     with open(plistpath, "rb") as f:
         auv2 = plistlib.load(f)
-        auv2["CFBundleExecutable"] = config["BUNDLE_NAME"]
+        auv2["CFBundleExecutable"] = "$(EXECUTABLE_NAME)"
         auv2["CFBundleGetInfoString"] = CFBundleGetInfoString
         auv2["CFBundleIdentifier"] = (
             config["BUNDLE_DOMAIN"]

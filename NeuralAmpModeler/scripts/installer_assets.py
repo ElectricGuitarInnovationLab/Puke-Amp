@@ -19,6 +19,7 @@ ACOUSTIC_IDS = {
     'PukeAcoustic.vst3': 'org.theRATLAB.vst3.PukeAcoustic',
     'PukeAcoustic.component': 'org.theRATLAB.audiounit.PukeAcoustic',
 }
+MAC_BUNDLE_IDS = {**ACOUSTIC_IDS, 'Puke Amp.component': 'org.theRATLAB.audiounit.PukeAmp'}
 NOTICES = ('LICENSE', 'LicenseText.rtf', 'ASSETS_LICENSE.md', 'THIRD_PARTY.md')
 
 
@@ -58,7 +59,8 @@ def stage(bundle):
         models = resources / 'Models'
         if models.exists():
             shutil.rmtree(models)
-        shutil.copytree(REPO / 'Models', models, symlinks=True)
+        shutil.copytree(REPO / 'Models', models, symlinks=True,
+                        ignore=shutil.ignore_patterns('.DS_Store'))
     for name in NOTICES:
         shutil.copy2(REPO / name, resources / name)
     shutil.copy2(REPO / 'NeuralAmpModeler/installer/ThirdPartyNotices.txt', resources)
@@ -79,7 +81,7 @@ def validate_resources(bundle):
             if not any(source.rglob('*' + extension)):
                 raise ValueError(f'Missing source assets: {category}')
         sources += [(p, resources / 'Models' / p.relative_to(REPO / 'Models'))
-                    for p in (REPO / 'Models').rglob('*') if p.is_file()]
+                    for p in (REPO / 'Models').rglob('*') if p.is_file() and p.name != '.DS_Store']
     sources += [(REPO / 'NeuralAmpModeler/installer/ThirdPartyNotices.txt', resources / 'ThirdPartyNotices.txt')]
     for source, target in sources:
         if not target.is_file() or digest(source) != digest(target):
@@ -99,8 +101,8 @@ def validate_resources(bundle):
 
 def mac_architectures(bundle, requested):
     plist = plistlib.loads((bundle / 'Contents/Info.plist').read_bytes())
-    if bundle.name in ACOUSTIC_IDS and plist.get('CFBundleIdentifier') != ACOUSTIC_IDS[bundle.name]:
-        raise ValueError(f'Unexpected Acoustic bundle identifier: {bundle}')
+    if bundle.name in MAC_BUNDLE_IDS and plist.get('CFBundleIdentifier') != MAC_BUNDLE_IDS[bundle.name]:
+        raise ValueError(f'Unexpected bundle identifier: {bundle}')
     for field in ('CFBundleShortVersionString', 'CFBundleVersion'):
         if plist.get(field) != version():
             raise ValueError(f'Built {field} does not match config.h')
@@ -159,7 +161,7 @@ def inventory(bundle):
 
 
 def check_archive(archive, original, extracted):
-    bundle_name = original.name if original.name in ACOUSTIC_IDS else BUNDLE
+    bundle_name = original.name if original.name in MAC_BUNDLE_IDS else BUNDLE
     with zipfile.ZipFile(archive) as z:
         for entry in z.infolist():
             parts = entry.filename.rstrip('/').split('/')
@@ -246,7 +248,7 @@ def main():
         result = dict(schema_version=1, product='Puke Amp: Acoustic' if acoustic else 'Puke Amp',
                       version=version(), platform=args.platform,
                       architectures=architectures, archive=args.archive.name, sha256=digest(args.archive),
-                      bundle_name=args.bundle.name if acoustic else BUNDLE,
+                      bundle_name=args.bundle.name if args.platform == 'macos' else BUNDLE,
                       signed=True, notarized=args.platform == 'macos')
         (args.archive.parent / 'manifest.json').write_text(json.dumps(result, indent=2) + '\n')
 

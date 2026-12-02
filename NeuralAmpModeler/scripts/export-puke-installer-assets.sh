@@ -75,6 +75,8 @@ export_bundle() {
 }
 
 export_bundle "${build}/products/Puke Amp.vst3" "${work}/macos" "Puke-Amp-${version}-macOS.zip"
+export_bundle "${build}/products/Puke Amp.component" "${work}/macos/auv2" \
+  "Puke-Amp-${version}-macOS-AUv2.zip"
 export_bundle "${build}/acoustic/products/PukeAcoustic.vst3" "${work}/macos/acoustic/vst3" \
   "Puke-Amp-Acoustic-${version}-macOS-VST3.zip"
 export_bundle "${build}/acoustic/products/PukeAcoustic.component" "${work}/macos/acoustic/auv2" \
