@@ -4,6 +4,8 @@
 
 The Puke Amp VST/AU plugin can be downloaded from the Releases section of this repository. It is also bundled with the installation of [Puke](https://github.com/the-RAT-Lab/Puke), an open-source programming language for creating audio effects, synthesis, and more. For more information about Puke and Puke Amp, visit the [Puke Studio website](https://puke.studio).
 
+IRs of cabinets were captured in the RATLab using [Wavearts IR Capture](https://wavearts.com), and IRs of acoustic instruments were captured using our own [Piezo IR Capture](https://github.com/the-RAT-Lab/Piezo-IR-Capture). 
+
 This repository contains:
 
 - The Puke Amp plugin source and build configuration based on **iPlug2**.
