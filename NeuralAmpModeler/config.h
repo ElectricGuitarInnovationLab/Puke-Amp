@@ -1,7 +1,7 @@
 #define PLUG_NAME "Puke Amp"
 #define PLUG_MFR "Puke"
-#define PLUG_VERSION_HEX 0x0000030A
-#define PLUG_VERSION_STR "0.3.10"
+#define PLUG_VERSION_HEX 0x0000030B
+#define PLUG_VERSION_STR "0.3.11"
 #define STATE_VERSION_STR "0.7.18"
 #define PLUG_UNIQUE_ID 'PkAm'
 #define PLUG_MFR_ID 'SDAa'
