@@ -379,6 +379,7 @@ PukeAcoustic::PukeAcoustic(const InstanceInfo& info) : Plugin(info, MakeConfig(N
 #if !defined(OS_MAC) || !defined(VST3_API)
     g->AttachCornerResizer(EUIResizerMode::Scale, false);
 #endif
+    g->AttachTextEntryControl();
     g->LoadFont("Roboto-Regular", ROBOTO_FN);
     g->LoadFont("Roboto-Bold", "Roboto-Bold.ttf");
     const auto image = g->LoadBitmap(GUITAR_FN);
@@ -501,8 +502,8 @@ PukeAcoustic::PukeAcoustic(const InstanceInfo& info) : Plugin(info, MakeConfig(N
       const float y = 120.f + 126.f * i;
       g->AttachControl(new ITextControl(IRECT(34,y,94,y+32), i ? "IR B" : "IR A", IText(18, COLOR_WHITE)));
       g->AttachControl(new CaptureMenu(IRECT(98,y,352,y+32), *this, i));
-      g->AttachControl(new IVKnobControl(IRECT(38,y+36,131,y+118), i ? LevelB : LevelA, "Level", style));
-      g->AttachControl(new IVKnobControl(IRECT(140,y+36,233,y+118), i ? PanB : PanA, "Pan", style));
+      g->AttachControl(new IVKnobControl(IRECT(38,y+36,131,y+118), i ? LevelB : LevelA, "Level", style, true));
+      g->AttachControl(new IVKnobControl(IRECT(140,y+36,233,y+118), i ? PanB : PanA, "Pan", style, true));
     }
     const IRECT mixPanel(244, 279, 353, 367);
     g->AttachControl(new ILambdaControl(mixPanel,
@@ -512,7 +513,7 @@ PukeAcoustic::PukeAcoustic(const InstanceInfo& info) : Plugin(info, MakeConfig(N
     const auto mixStyle = buttonStyle.WithLabelText(buttonStyle.labelText.WithSize(10.f))
                                      .WithValueText(buttonStyle.valueText.WithSize(11.f));
     g->AttachControl(new MakeupKnob(IRECT(245, 289, 303, 357), mixStyle, g->LoadBitmap("Knurled_Knob.png")));
-    g->AttachControl(new IVKnobControl(IRECT(303, 289, 352, 357), DryWet, "Dry/Wet", mixStyle));
+    g->AttachControl(new IVKnobControl(IRECT(303, 289, 352, 357), DryWet, "Dry/Wet", mixStyle, true));
     g->AttachControl(new IVToggleControl(IRECT(36,375,185,421), InvertB, "B polarity", toggleStyle, "Normal", "Inverted"));
     g->AttachControl(new IVToggleControl(IRECT(200,375,352,421), Bypass, "IR processing", toggleStyle, "Active", "Bypassed"));
     const int settingsStart = g->NControls() + 1;

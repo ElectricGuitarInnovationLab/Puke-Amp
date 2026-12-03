@@ -95,6 +95,8 @@ def validate_resources(bundle):
     for preset in (resources / 'Models/Presets').rglob('*.fxp'):
         # Factory state must use portable asset references, including UTF-16 state.
         raw = preset.read_bytes().replace(b'\x00', b'')
+        # Skip the portable scheme before checking for Windows drive letters.
+        raw = raw.replace(b'bundle://', b' ')
         if re.search(rb'/(?:Users|home|workspaces)/|[A-Za-z]:[\\/]', raw):
             raise ValueError(f'Absolute asset path in factory preset: {preset}')
 

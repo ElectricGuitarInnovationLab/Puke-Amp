@@ -29,7 +29,7 @@ class InstallerAssetsTests(unittest.TestCase):
         for category, ext in [('Amp', 'nam'), ('FX', 'nam'), ('IR', 'wav'), ('Presets', 'fxp')]:
             p = self.repo / 'Models' / category / ('factory.' + ext)
             p.parent.mkdir(parents=True)
-            p.write_bytes(b'portable Models/Amp/factory.nam')
+            p.write_bytes(b'bundle://Amp/factory.nam')
         for name in assets.NOTICES:
             (self.repo / name).write_text(name)
         installer = self.repo / 'NeuralAmpModeler/installer'

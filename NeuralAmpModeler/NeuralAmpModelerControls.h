@@ -152,7 +152,7 @@ class NAMKnobControl : public IVKnobControl
 {
 public:
   NAMKnobControl(const IRECT& bounds, int paramIdx, const char* label, const IVStyle& style)
-  : IVKnobControl(bounds, paramIdx, label, style, true) {}
+  : IVKnobControl(bounds, paramIdx, label, style.WithValueText(style.valueText.WithVAlign(EVAlign::Bottom)), true) {}
 
   void DrawWidget(IGraphics& g) override
   {
