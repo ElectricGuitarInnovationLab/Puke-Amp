@@ -1,4 +1,4 @@
-"""Check Acoustic factory preset chunks and their IR references before signing."""
+"""Check Acoustic factory presets and bundled IRs before signing."""
 
 import argparse
 import math
@@ -60,12 +60,14 @@ def main():
         presets = files_with_suffix(root / "Presets", ".fxp")
         if presets.keys() != source_presets.keys():
             parser.error(f"{root}: preset inventory differs from source")
-        captures = files_with_suffix(root, ".wav").keys() & source_captures.keys()
+        missing_captures = source_captures.keys() - files_with_suffix(root, ".wav").keys()
+        if missing_captures:
+            parser.error(f"{root}: missing bundled WAVs: {', '.join(sorted(missing_captures))}")
         for name, path in sorted(presets.items()):
             try:
                 if root != SOURCE and path.read_bytes() != source_presets[name].read_bytes():
                     raise ValueError("preset content differs from source")
-                check_preset(path, captures)
+                check_preset(path, source_captures)
             except (OSError, ValueError, struct.error) as error:
                 parser.error(f"{path}: {error}")
         print(f"Validated {len(presets)} factory preset(s) in {root}")

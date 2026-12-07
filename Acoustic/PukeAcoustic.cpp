@@ -23,6 +23,20 @@ constexpr char irCategory[] = "IR";
 constexpr int stateVersion = 4;
 using nam_library::PathString;
 
+fs::path UserSupportRoot(const fs::path& support)
+{
+  const auto current = support / "Puke Amp Acoustic";
+  const auto legacy = support / "PukeAcoustic";
+  std::error_code ec;
+  if (!fs::exists(current, ec) && fs::is_directory(legacy, ec))
+  {
+    fs::rename(legacy, current, ec);
+    // Another instance may have completed the rename first.
+    if (ec && !fs::is_directory(current, ec)) return legacy;
+  }
+  return current;
+}
+
 class MakeupKnob final : public IVKnobControl
 {
 public:
@@ -124,7 +138,20 @@ CaptureInfo ParseCapture(const std::string& id)
     if (capture.position != "Left" && capture.position != "Right" && capture.position != "Center")
       return {};
   }
+  if (id.rfind("AcousticGuitar/", 0) == 0)
+  {
+    if (capture.guitar == "RF-Nylon") capture.guitar = "Flores 500 Classical";
+    else if (capture.guitar == "BR") capture.guitar = "BR-160 Dreadnaught";
+  }
   return capture;
+}
+
+std::string CurrentCaptureId(const std::string& id)
+{
+  constexpr char oldPrefix[] = "AcousticGuitar/Nylon_";
+  if (id.rfind(oldPrefix, 0) == 0)
+    return "AcousticGuitar/RF-Nylon_" + id.substr(sizeof(oldPrefix) - 1);
+  return id;
 }
 
 std::string CaptureLabel(const std::string& id)
@@ -176,6 +203,10 @@ public:
     mMenu.AddItem("Import WAV to Library…");
     mMenu.AddItem("Import IR Folder…");
     auto* acoustic = new IPopupMenu();
+    auto* dreadnaught = new IPopupMenu();
+    auto* classical = new IPopupMenu();
+    acoustic->AddItem("BR-160 Dreadnaught", dreadnaught);
+    acoustic->AddItem("RF Nylon Classical", classical);
     auto* electric = new IPopupMenu();
     auto* factory = new IPopupMenu();
     auto* library = new IPopupMenu();
@@ -188,7 +219,17 @@ public:
     for (const auto& id : mPlugin.Library())
     {
       if (id.rfind("AcousticGuitar/", 0) == 0)
-        addCapture(*acoustic, id, CaptureLabel(id));
+      {
+        const auto capture = ParseCapture(id);
+        if (capture.guitar == "BR-160 Dreadnaught" || capture.guitar == "Flores 500 Classical")
+        {
+          auto* menu = capture.guitar == "BR-160 Dreadnaught" ? dreadnaught : classical;
+          auto label = capture.microphone + " · " + capture.style;
+          if (!capture.position.empty()) label += " · " + capture.position;
+          addCapture(*menu, id, label);
+        }
+        else addCapture(*acoustic, id, CaptureLabel(id));
+      }
       else if (id.rfind("ElectricGuitar/", 0) == 0)
         addCapture(*electric, id, CaptureLabel(id));
       else
@@ -199,6 +240,7 @@ public:
       const auto relative = PathString(path.lexically_relative(mPlugin.IRLibraryDirectory()), true);
       addCapture(*library, std::string(libraryPrefix) + irCategory + "/" + relative, relative);
     }
+    acoustic->RemoveEmptySubmenus();
     mMenu.AddItem("Acoustic Guitar", acoustic);
     mMenu.AddItem("Electric Guitar", electric);
     mMenu.AddItem("Factory IRs", factory);
@@ -257,6 +299,7 @@ public:
     mMenu.Clear();
     mMenu.AddItem("Open Preset…");
     mMenu.AddItem("Save Preset As…");
+    mRevealFolder = mMenu.AddItem("Reveal User Presets Folder");
     mFiles.clear();
     auto addPresets = [&](IPopupMenu& menu, const fs::path& directory, const std::vector<fs::path>& files) {
       for (const auto& file : files)
@@ -285,6 +328,18 @@ public:
   {
     auto* item = menu ? menu->GetChosenItem() : nullptr;
     if (!item) return;
+    if (item == mRevealFolder)
+    {
+      const auto& folder = mPlugin.PresetDirectory();
+      WDL_String path(PathString(folder).c_str());
+      std::error_code ec;
+      fs::create_directories(folder, ec);
+      if (ec)
+        GetUI()->ShowMessageBox("Could not open the user presets folder.", "Presets", kMB_OK);
+      else
+        GetUI()->RevealPathInExplorerOrFinder(path);
+      return;
+    }
     if (item->GetTag() >= 0)
     {
       if (!mPlugin.LoadPreset(mFiles.at(item->GetTag())))
@@ -313,6 +368,7 @@ public:
 private:
   PukeAcoustic& mPlugin;
   IPopupMenu mMenu;
+  IPopupMenu::Item* mRevealFolder = nullptr;
   std::vector<fs::path> mFiles;
 };
 }
@@ -335,7 +391,7 @@ PukeAcoustic::PukeAcoustic(const InstanceInfo& info) : Plugin(info, MakeConfig(N
   AppSupportPath(support, false);
   if (support.GetLength())
   {
-    const auto userRoot = fs::u8path(support.Get()) / BUNDLE_NAME;
+    const auto userRoot = UserSupportRoot(fs::u8path(support.Get()));
     mLibraryRoot = userRoot / "Library";
     mPresetDirectory = userRoot / "Presets";
   }
@@ -350,7 +406,13 @@ PukeAcoustic::PukeAcoustic(const InstanceInfo& info) : Plugin(info, MakeConfig(N
   {
     mRoot = fs::u8path(resources.Get()) / "Models" / "Instruments";
     for (const auto& path : ListFiles(mRoot, ".wav"))
-      mLibrary.push_back(PathString(path.lexically_relative(mRoot), true));
+    {
+      auto id = PathString(path.lexically_relative(mRoot), true);
+      const auto current = CurrentCaptureId(id);
+      // An incremental installation can still contain the old copy.
+      if (current != id && fs::is_regular_file(mRoot / fs::u8path(current))) continue;
+      mLibrary.push_back(id);
+    }
     std::sort(mLibrary.begin(), mLibrary.end());
     auto initial = mLibrary.end();
     for (auto it = mLibrary.begin(); it != mLibrary.end(); ++it)
@@ -803,9 +865,11 @@ int PukeAcoustic::UnserializeState(const IByteChunk& chunk, int pos)
       WDL_String id;
       pos = chunk.GetStr(id, pos);
       if (pos < 0 || id.GetLength() != length) return -1;
-      if (version == 1 && length && !std::binary_search(mLibrary.begin(), mLibrary.end(), id.Get()))
+      auto current = CurrentCaptureId(id.Get());
+      if (!std::binary_search(mLibrary.begin(), mLibrary.end(), current)) current = id.Get();
+      if (version == 1 && length && !std::binary_search(mLibrary.begin(), mLibrary.end(), current))
         return -1;
-      change = PathFor(id.Get());
+      change = PathFor(current);
     }
   }
   catch (const std::exception&)
