@@ -1,6 +1,8 @@
 NeuralAmpModeler changelog
 https://github.com/sdatkinson/NeuralAmpModelerPlugin
 
+12/07/2026 - v0.3.12
+
 12/03/2026 - v0.3.11
 
 12/01/2026 - v0.3.10
