@@ -137,5 +137,13 @@ goto :eof
 if exist "%BUNDLED_MODELS%" (
   if not exist "%~1\Models" mkdir "%~1\Models"
   xcopy /E /I /Y "%BUNDLED_MODELS%\*" "%~1\Models\"
+  rem Drop old capture names from incremental bundles.
+  for %%C in (Amp FX) do (
+    if exist "%BUNDLED_MODELS%\%%C\" (
+      for %%F in ("%~1\Models\%%C\*.nam") do (
+        if exist "%%~fF" if not exist "%BUNDLED_MODELS%\%%C\%%~nxF" del "%%~fF"
+      )
+    )
+  )
 )
 goto :eof

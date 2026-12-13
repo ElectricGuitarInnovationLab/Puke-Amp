@@ -7,11 +7,21 @@
 
 int main(int argc, char** argv) try
 {
-  assert(argc == 4);
+  assert(argc >= 3);
   namespace fs = std::filesystem;
-  nam_library::ValidateModel(fs::u8path(argv[1]));
-  nam_library::ValidateModel(fs::u8path(argv[2]));
-  nam_library::ValidateIR(fs::u8path(argv[3]));
+  nam_library::ValidateIR(fs::u8path(argv[1]));
+  for (int i = 2; i < argc; ++i)
+  {
+    try
+    {
+      nam_library::ValidateModel(fs::u8path(argv[i]));
+    }
+    catch (const std::exception& error)
+    {
+      std::cerr << argv[i] << ": " << error.what() << '\n';
+      return 1;
+    }
+  }
   const auto root = fs::temp_directory_path() /
                     ("nam-validation-test-" + std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()));
   fs::create_directories(root);

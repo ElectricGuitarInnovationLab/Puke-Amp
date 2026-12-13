@@ -627,46 +627,90 @@ WDL_String NeuralAmpModeler::_ResolvePresetAssetPath(const std::string& storedPa
     }
   }
 
-  const std::string portablePrefix = "bundle://";
   try
   {
-    if (storedPath.rfind(portablePrefix, 0) == 0 && CStringHasContents(mPresetModelsRoot.Get()))
-    {
-      const auto resolved = std::filesystem::u8path(mPresetModelsRoot.Get()) /
-                            std::filesystem::u8path(storedPath.substr(portablePrefix.size()));
-      return WDL_String(resolved.lexically_normal().string().c_str());
-    }
-
-    const auto original = std::filesystem::u8path(storedPath);
-    if (std::filesystem::exists(original) || !CStringHasContents(mPresetModelsRoot.Get()))
-      return WDL_String(storedPath.c_str());
-
-    // Backward compatibility for factory presets created before portable paths:
-    // preserve the portion beneath Models and resolve it in this installation.
+    const std::string portablePrefix = "bundle://";
+    const bool portable = storedPath.rfind(portablePrefix, 0) == 0;
     std::string normalized = storedPath;
     std::replace(normalized.begin(), normalized.end(), '\\', '/');
     const std::string marker = "/Models/";
     const auto markerPos = normalized.rfind(marker);
-    if (markerPos != std::string::npos)
-    {
-      const auto relative = normalized.substr(markerPos + marker.size());
-      const auto resolved = std::filesystem::u8path(mPresetModelsRoot.Get()) / std::filesystem::u8path(relative);
-      if (std::filesystem::exists(resolved))
-        return WDL_String(resolved.lexically_normal().string().c_str());
+    const auto relative = portable ? normalized.substr(portablePrefix.size()) :
+                          markerPos != std::string::npos ? normalized.substr(markerPos + marker.size()) : "";
+    const auto original = std::filesystem::u8path(storedPath);
+    if (!portable && std::filesystem::exists(original))
+      return WDL_String(storedPath.c_str());
 
-        // Some factory presets refer to the original inch-suffixed IR names.
-        // Keep those presets working after the filenames were normalized.
-        const std::string legacySuffix = "in_from_center.wav";
-        if (relative.size() > legacySuffix.size() &&
-          relative.compare(relative.size() - legacySuffix.size(), legacySuffix.size(), legacySuffix) == 0)
+    if (relative.empty())
+      return WDL_String(storedPath.c_str());
+
+    WDL_String modelsRoot = mPresetModelsRoot;
+    const auto relativePath = std::filesystem::u8path(relative);
+    if (relativePath.parent_path() == "Amp" || relativePath.parent_path() == "FX")
+    {
+      // Sessions store absolute paths. Resolve renamed captures even when
+      // the host recalls state with the editor closed.
+      static constexpr std::pair<const char*, const char*> renamedCaptures[] = {
+        {"Amp/Marshall JVM Clean Mode 12'o-clock.nam", "Amp/Marshall JVM - Clean.nam"},
+        {"Amp/Marshall JVM Crunch Mode 12'o-clock.nam", "Amp/Marshall JVM - Crunch.nam"},
+        {"Amp/Mesa Dual Rectifier Ch 1 Clean.nam", "Amp/Mesa Dual Rectifier - Ch 1 Clean.nam"},
+        {"Amp/Mesa Dual Rectifier Ch 1 Moderate Overdrive.nam", "Amp/Mesa Dual Rectifier - Ch 1 Moderate Overdrive.nam"},
+        {"Amp/Mesa Dual Rectifier Ch 2 Overdrive.nam", "Amp/Mesa Dual Rectifier - Ch 2 Overdrive.nam"},
+        {"Amp/Mesa Dual Rectifier Ch 3 Walt Heavy.nam", "Amp/Mesa Dual Rectifier - Ch 3 Walt Heavy.nam"},
+        {"Amp/Sovtek MIG-50 Ch 1.nam", "Amp/Sovtek MIG-50 - Ch 1.nam"},
+        {"Amp/Sovtek MIG-50 Ch 2 Moderate Overdrive.nam", "Amp/Sovtek MIG-50 - Ch 2 Moderate Overdrive.nam"},
+        {"Amp/Sundown 6'o-clock Channel 1.nam", "Amp/Sundown Artist - Channel 1.nam"},
+        {"Amp/Sundown 6'o-clock Channel 2.nam", "Amp/Sundown Artist - Channel 2.nam"},
+        {"Amp/Supro 1970RK 12'o-clock.nam", "Amp/Supro 1970RK - Clean.nam"},
+        {"FX/Golden Horsie-man.nam", "FX/Golden Horsie-man Overdrive.nam"},
+        {"FX/Hyperactive Fuzzy.nam", "FX/Hyperactive Fuzz.nam"},
+        {"FX/Katt Furr.nam", "FX/Katt Furr Fuzz.nam"},
+        {"FX/Shakespeare.nam", "FX/Shakespeare Overdrive.nam"},
+      };
+      for (const auto& [oldName, newName] : renamedCaptures)
+      {
+        if (relativePath != oldName)
+          continue;
+        if (!modelsRoot.GetLength())
         {
-          const auto renamedRelative = relative.substr(0, relative.size() - legacySuffix.size()) +
-                                       "_from_center.wav";
-          const auto renamed = std::filesystem::u8path(mPresetModelsRoot.Get()) /
-                               std::filesystem::u8path(renamedRelative);
-          if (std::filesystem::exists(renamed))
-            return WDL_String(renamed.lexically_normal().string().c_str());
+          WDL_String resources;
+#if defined(OS_WIN) && !defined(VST3C_API)
+          BundleResourcePath(resources, gHINSTANCE);
+          if (!resources.GetLength())
+            PluginPath(resources, gHINSTANCE);
+#elif defined(OS_MAC) || defined(OS_IOS)
+          BundleResourcePath(resources, GetBundleID());
+#endif
+          if (resources.GetLength())
+            modelsRoot.Set(nam_library::PathString(std::filesystem::u8path(resources.Get()) / "Models").c_str());
         }
+        if (modelsRoot.GetLength())
+        {
+          const auto renamed = std::filesystem::u8path(modelsRoot.Get()) / newName;
+          if (std::filesystem::exists(renamed))
+            return WDL_String(nam_library::PathString(renamed).c_str());
+        }
+        break;
+      }
+    }
+
+    if (mPresetModelsRoot.GetLength())
+    {
+      const auto root = std::filesystem::u8path(mPresetModelsRoot.Get());
+      const auto resolved = root / relativePath;
+      if (portable || std::filesystem::exists(resolved))
+        return WDL_String(nam_library::PathString(resolved.lexically_normal()).c_str());
+
+      // Older factory presets used inch-suffixed IR names.
+      const std::string legacySuffix = "in_from_center.wav";
+      if (relative.size() > legacySuffix.size() &&
+          relative.compare(relative.size() - legacySuffix.size(), legacySuffix.size(), legacySuffix) == 0)
+      {
+        const auto renamed = root / std::filesystem::u8path(
+          relative.substr(0, relative.size() - legacySuffix.size()) + "_from_center.wav");
+        if (std::filesystem::exists(renamed))
+          return WDL_String(nam_library::PathString(renamed.lexically_normal()).c_str());
+      }
     }
   }
   catch (const std::filesystem::filesystem_error&)

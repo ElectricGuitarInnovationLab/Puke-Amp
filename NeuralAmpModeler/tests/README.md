@@ -21,8 +21,8 @@ sparse/fractional positions, and extending the catalog with new equipment.
 The filesystem tests cover nested imports, invalid files, extension filtering,
 concurrent name collisions, unchanged originals, UTF-8 names, category isolation,
 reference persistence/relocation, and path traversal rejection. The loader tests
-validate bundled amp, pedal, and IR examples and reject malformed imports using the
-same validation functions as the UI.
+validate every bundled amp and pedal capture and a bundled IR. They also reject
+malformed imports using the same validation functions as the UI.
 
 Native UI smoke test (macOS/Windows): import a file and a nested folder from each of
 the three menus; check the completion report and select the new items. Open another

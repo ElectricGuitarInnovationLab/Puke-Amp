@@ -62,6 +62,14 @@ def main():
         print("copying Models to " + models_dst)
         shutil.copytree(models_src, models_dst, dirs_exist_ok=True,
                         ignore=shutil.ignore_patterns(".DS_Store"))
+        # Drop old capture names from incremental bundles.
+        for category in ("Amp", "FX"):
+            category_src = os.path.join(models_src, category)
+            category_dst = os.path.join(models_dst, category)
+            if os.path.isdir(category_src):
+                for name in os.listdir(category_dst):
+                    if name.endswith(".nam") and not os.path.exists(os.path.join(category_src, name)):
+                        os.remove(os.path.join(category_dst, name))
         # Remove Finder metadata left in incremental builds before signing.
         for folder, _, files in os.walk(models_dst):
             if ".DS_Store" in files:

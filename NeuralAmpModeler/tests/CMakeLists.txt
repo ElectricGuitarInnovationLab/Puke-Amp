@@ -29,14 +29,13 @@ target_include_directories(asset_validation_test SYSTEM PRIVATE
                            "${REPOSITORY_ROOT}/eigen"
                            "${REPOSITORY_ROOT}/NeuralAmpModelerCore/Dependencies/nlohmann")
 target_link_libraries(asset_validation_test PRIVATE Threads::Threads)
-file(GLOB AMP_FIXTURES "${REPOSITORY_ROOT}/Models/Amp/*.nam")
-file(GLOB PEDAL_FIXTURES "${REPOSITORY_ROOT}/Models/FX/*.nam")
+file(GLOB_RECURSE MODEL_FIXTURES CONFIGURE_DEPENDS
+     "${REPOSITORY_ROOT}/Models/Amp/*.nam"
+     "${REPOSITORY_ROOT}/Models/FX/*.nam")
 file(GLOB IR_FIXTURES "${REPOSITORY_ROOT}/Models/IR/*.wav")
-list(GET AMP_FIXTURES 0 AMP_FIXTURE)
-list(GET PEDAL_FIXTURES 0 PEDAL_FIXTURE)
 list(GET IR_FIXTURES 0 IR_FIXTURE)
 add_test(NAME asset_validation COMMAND asset_validation_test
-         "${AMP_FIXTURE}" "${PEDAL_FIXTURE}" "${IR_FIXTURE}")
+         "${IR_FIXTURE}" ${MODEL_FIXTURES})
 
 add_executable(cabinet_mixer_test cabinet_mixer_test.cpp
                "${REPOSITORY_ROOT}/AudioDSPTools/dsp/dsp.cpp"
