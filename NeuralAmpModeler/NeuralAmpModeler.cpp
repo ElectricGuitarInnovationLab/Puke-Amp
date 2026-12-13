@@ -19,6 +19,7 @@
 
 #include "NeuralAmpModelerControls.h"
 #include "CabinetPageControl.h"
+#include "AmpPageControl.h"
 #include "GUITrace.h"
 #include "EditorSize.h"
 #include "IPlugPaths.h"
@@ -236,14 +237,16 @@ NeuralAmpModeler::NeuralAmpModeler(const InstanceInfo& info)
 #ifdef NAM_PICK_DIRECTORY
     const std::string defaultNamFileString = "Select model directory...";
 #else
-    const std::string defaultNamFileString = "Select model...";
+    const std::string defaultNamFileString = "Select amplifier...";
 #endif
     // Getting started page listing additional resources
     const char* const getUrl = "https://www.neuralampmodeler.com/users#comp-marb84o5";
     pGraphics->AttachControl(
       new NAMFileBrowserControl(modelArea, kMsgTagClearModel, defaultNamFileString.c_str(), "nam",
                                 loadModelCompletionHandler, style, fileSVG, crossSVG, leftArrowSVG, rightArrowSVG,
-                                globeSVG, "Get NAM Models", getUrl, "Amp"),
+                                globeSVG, "Get NAM Models", getUrl, "Amp", true, [pGraphics](IControl*) {
+                                  pGraphics->GetControlWithTag(kCtrlTagAmpPage)->As<NAMAmpPageControl>()->Open();
+                                }),
       kCtrlTagModelFileBrowser);
 
     auto hideSlimOverlay = [](IControl* pCaller) {
@@ -315,6 +318,7 @@ NeuralAmpModeler::NeuralAmpModeler(const InstanceInfo& info)
                       kCtrlTagSettingsBox)
       ->Hide(true);
 
+    pGraphics->AttachControl(new NAMAmpPageControl(b), kCtrlTagAmpPage)->Hide(true);
     pGraphics->AttachControl(new NAMCabinetPageControl(b), kCtrlTagCabinetPage)->Hide(true);
 
     const auto slimKnobArea = b.GetCentredInside(120.f, 120.f);
@@ -921,7 +925,7 @@ bool NeuralAmpModeler::OnMessage(int msgTag, int ctrlTag, int dataSize, const vo
 {
   switch (msgTag)
   {
-    case kMsgTagClearModel: mShouldRemoveModel = true; return true;
+    case kMsgTagClearModel: _ClearModel(); return true;
     case kMsgTagClearIR: SelectCabinet({std::string{}, std::string{}}); return true;
     case kMsgTagClearFXModel: ClearFXModel(mFXEditorSlot.load()); return true;
     case kMsgTagHighlightColor:
@@ -1027,11 +1031,9 @@ void NeuralAmpModeler::_ApplyDSPStaging()
   }
 
   // Remove marked modules
-  if (mShouldRemoveModel)
+  if (mShouldRemoveModel.exchange(false))
   {
     mModel = nullptr;
-    mNAMPath.Set("");
-    mShouldRemoveModel = false;
     mModelCleared = true;
     _UpdateLatency();
     _SetInputGain();
@@ -1176,9 +1178,15 @@ void NeuralAmpModeler::_ApplySlimParamToLoadedNAMs()
   apply(mStagedModel.get());
 }
 
+void NeuralAmpModeler::_ClearModel()
+{
+  mStagedModel.reset();
+  mNAMPath.Set("");
+  mShouldRemoveModel = true;
+}
+
 std::string NeuralAmpModeler::_StageModel(const WDL_String& modelPath)
 {
-  WDL_String previousNAMPath = mNAMPath;
   try
   {
     auto dspPath = std::filesystem::u8path(modelPath.Get());
@@ -1201,6 +1209,7 @@ std::string NeuralAmpModeler::_StageModel(const WDL_String& modelPath)
     {
       slimmable->SetSlimmableSize(GetParam(kSlim)->Value());
     }
+    mShouldRemoveModel = false;
     mStagedModel = std::move(temp);
     mNAMPath = modelPath;
     SendControlMsgFromDelegate(kCtrlTagModelFileBrowser, kMsgTagLoadedModel, mNAMPath.GetLength(), mNAMPath.Get());
@@ -1209,11 +1218,6 @@ std::string NeuralAmpModeler::_StageModel(const WDL_String& modelPath)
   {
     SendControlMsgFromDelegate(kCtrlTagModelFileBrowser, kMsgTagLoadFailed);
 
-    if (mStagedModel != nullptr)
-    {
-      mStagedModel = nullptr;
-    }
-    mNAMPath = previousNAMPath;
     std::cerr << "Failed to read DSP module" << std::endl;
     std::cerr << e.what() << std::endl;
     return e.what();

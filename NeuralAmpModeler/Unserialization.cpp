@@ -58,7 +58,7 @@ void NeuralAmpModeler::_UnserializeApplyConfig(nlohmann::json& config)
   OnParamReset(iplug::EParamSource::kPresetRecall);
   LEAVE_PARAMS_MUTEX
 
-  mNAMPath = _ResolvePresetAssetPath(static_cast<std::string>(config["NAMPath"]));
+  const auto ampPath = _ResolvePresetAssetPath(static_cast<std::string>(config["NAMPath"]));
 
   for (int slot = 0; slot < kMaxFXSlots; ++slot)
   {
@@ -81,11 +81,16 @@ void NeuralAmpModeler::_UnserializeApplyConfig(nlohmann::json& config)
     }
   }
 
-  if (mNAMPath.GetLength())
+  if (ampPath.GetLength())
   {
-    const auto error = _StageModel(mNAMPath);
+    const auto error = _StageModel(ampPath);
     if (!error.empty())
       _RecordPresetLoadError("Amp model: " + error);
+  }
+  else
+  {
+    _ClearModel();
+    SendControlMsgFromDelegate(kCtrlTagModelFileBrowser, kMsgTagClearModel);
   }
   nam_cabinet::Mixer::Changes paths{
     _ResolvePresetAssetPath(config.at("IRPath").get<std::string>()).Get(),

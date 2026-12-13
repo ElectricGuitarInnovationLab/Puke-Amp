@@ -100,6 +100,7 @@ enum ECtrlTags
   kCtrlTagFXFileBrowser,
   kCtrlTagPresetBrowser,
   kCtrlTagCabinetPage,
+  kCtrlTagAmpPage,
   kNumCtrlTags
 };
 
@@ -308,6 +309,7 @@ private:
   void _InitToneStack();
   // Loads a NAM model and stores it to mStagedNAM
   // Returns an empty string on success, or an error message on failure.
+  void _ClearModel();
   std::string _StageModel(const WDL_String& dspFile);
   std::string _StageFXModel(int slot, const WDL_String& dspFile);
   void _RefreshCabinet();

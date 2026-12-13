@@ -284,6 +284,13 @@ public:
 
   const std::string& CurrentFile() const { return mCurrentFile; }
 
+  std::filesystem::path BundledPath() const { return std::filesystem::u8path(mBundledModelsPath.Get()); }
+
+  void LoadCapture(const std::filesystem::path& path)
+  {
+    mCompletionHandlerFunc(WDL_String(nam_library::PathString(path).c_str()), WDL_String());
+  }
+
   void OpenLibraryMenu(const IRECT& bounds, IFileDialogCompletionHandlerFunc load = nullptr,
                        const std::string* selectedFile = nullptr)
   {
@@ -413,10 +420,7 @@ public:
 
     auto clearFileFunc = [&](IControl* pCaller) {
       pCaller->GetDelegate()->SendArbitraryMsgFromUI(mClearMsgTag);
-      mFileNameControl->SetLabelAndTooltip(mDefaultLabelStr.Get());
-      mCurrentFile.clear();
-      SetBrowserState(NAMBrowserState::Empty);
-      NotifyGraphicalPage(kMsgTagClearIR);
+      ClearDisplayedFile();
       // FIXME disabling output mode...
       //      pCaller->GetUI()->GetControlWithTag(kCtrlTagOutputMode)->SetDisabled(false);
     };
@@ -432,13 +436,14 @@ public:
     const auto buttonWidth = padded.H();
     const auto loadFileButtonBounds = padded.ReduceFromLeft(buttonWidth);
     const auto clearAndGetButtonBounds = padded.ReduceFromRight(buttonWidth);
-    const auto leftButtonBounds = padded.ReduceFromLeft(mGraphicalOpen ? 0.f : buttonWidth);
-    const auto rightButtonBounds = padded.ReduceFromLeft(mGraphicalOpen ? 0.f : buttonWidth);
+    const bool hideArrows = mGraphicalOpen && mClearMsgTag == kMsgTagClearIR;
+    const auto leftButtonBounds = padded.ReduceFromLeft(hideArrows ? 0.f : buttonWidth);
+    const auto rightButtonBounds = padded.ReduceFromLeft(hideArrows ? 0.f : buttonWidth);
     const auto fileNameButtonBounds = padded;
 
     AddChildControl(new NAMSquareButtonControl(loadFileButtonBounds, DefaultClickActionFunc, mLoadSVG))
       ->SetAnimationEndActionFunction(loadFileFunc);
-    if (!mGraphicalOpen)
+    if (!hideArrows)
     {
       AddChildControl(new NAMSquareButtonControl(leftButtonBounds, DefaultClickActionFunc, mLeftSVG))
         ->SetAnimationEndActionFunction(prevFileFunc);
@@ -467,7 +472,7 @@ public:
     mCurrentFile.clear();
     mSelectedItemIndex = -1;
     SetBrowserState(NAMBrowserState::Empty);
-    NotifyGraphicalPage(kMsgTagClearIR);
+    NotifyGraphicalPage(mClearMsgTag);
   }
 
   void SetDisplayedFile(const WDL_String& fileName)
@@ -493,8 +498,9 @@ public:
   {
     switch (msgTag)
     {
+      case kMsgTagClearModel:
       case kMsgTagClearIR:
-        if (mGraphicalOpen)
+        if (mGraphicalOpen && msgTag == mClearMsgTag)
           ClearDisplayedFile();
         break;
       case kMsgTagLoadFailed:
@@ -516,14 +522,14 @@ public:
         WDL_String fileName(reinterpret_cast<const char*>(pData));
         mCurrentFile = fileName.Get();
         RefreshLibraryMenu();
-        if (mGraphicalOpen)
+        if (mGraphicalOpen && mClearMsgTag == kMsgTagClearIR)
         {
           mFileNameControl->SetLabelAndTooltip(mDefaultLabelStr.Get());
           mFileNameControl->SetTooltip(fileName.Get());
-          NotifyGraphicalPage(kMsgTagLoadedIR, dataSize, pData);
         }
         else
           mFileNameControl->SetLabelAndTooltipEllipsizing(fileName);
+        NotifyGraphicalPage(mClearMsgTag == kMsgTagClearIR ? kMsgTagLoadedIR : kMsgTagLoadedModel, dataSize, pData);
         SetBrowserState(NAMBrowserState::Loaded);
       }
       break;
@@ -534,8 +540,9 @@ public:
 private:
   void NotifyGraphicalPage(int msgTag, int dataSize = 0, const void* data = nullptr)
   {
+    const int tag = mClearMsgTag == kMsgTagClearIR ? kCtrlTagCabinetPage : kCtrlTagAmpPage;
     if (mGraphicalOpen && GetUI())
-      if (auto* page = GetUI()->GetControlWithTag(kCtrlTagCabinetPage))
+      if (auto* page = GetUI()->GetControlWithTag(tag))
         page->OnMsgFromDelegate(msgTag, dataSize, data);
   }
 

@@ -28,6 +28,7 @@ project files when changing another format.
 | Browser, pedal and settings controls, theme, and sizing | [NeuralAmpModelerControls.h](NeuralAmpModeler/NeuralAmpModelerControls.h), [UITheme.h](NeuralAmpModeler/UITheme.h), [EditorSize.h](NeuralAmpModeler/EditorSize.h) |
 | Import, filesystem references, and model/WAV validation | [AssetLibrary.h](NeuralAmpModeler/AssetLibrary.h), [UserLibrary.h](NeuralAmpModeler/UserLibrary.h), [AssetValidation.h](NeuralAmpModeler/AssetValidation.h) |
 | Acoustic-only VST3/AUv2 prototype, build and host checks | [Acoustic](Acoustic/README.md), [processor and editor](Acoustic/PukeAcoustic.cpp) |
+| Bundled amp grouping, artwork and sound selection | [AmpCatalog.h](NeuralAmpModeler/AmpCatalog.h), [AmpPageControl.h](NeuralAmpModeler/AmpPageControl.h) |
 | Cabinet capture metadata, page gestures, and DSP | [CabinetCatalog.h](NeuralAmpModeler/CabinetCatalog.h), [CabinetPageControl.h](NeuralAmpModeler/CabinetPageControl.h), [CabinetMixer.h](NeuralAmpModeler/CabinetMixer.h) |
 | Bundled captures, cabinet artwork and presets | [Models](Models), [cabinet-library.json](Models/cabinet-library.json), [cabinet library guide](Models/CABINET_LIBRARY.md) |
 | Update notifications | [UpdateChecker.h](NeuralAmpModeler/UpdateChecker.h), `OnIdle` and `_PresentAvailableUpdate` in the plugin implementation |
@@ -124,6 +125,7 @@ ctest --test-dir build-amp-tests --output-on-failure
 | Change | Relevant checks |
 | --- | --- |
 | Asset import, relocation, or validation | `asset_library`, `asset_validation`, then import and recall in a host |
+| Amp selection or artwork | `amp_catalog`, then check navigation, sound buttons and preset recall in a host |
 | Cabinet assets, gestures, or processing | `cabinet_catalog`, `cabinet_mixer`, then preview, recall, and installed resource checks |
 | Editor dimensions or controls | `editor_size`, native build and host resize/interaction smoke checks |
 | DSP, parameters, or state | Native build, audio and automation smoke tests, legacy FXP and session recall |

@@ -14,6 +14,14 @@ apply it before direct IDE builds too (the Bash command above works in Git Bash)
 Removing `override` alone would leave host resize calls using the base class's
 rectangular limits instead of the plugin's aspect-ratio constraint.
 
+The amp catalog test checks the bundled `Models/Amp/<amp> - <sound>.nam` files,
+sound order and artwork under `Models/GUI/amps`. In a host, open the amp page,
+step both ways across the ends of the menu, try all six Dirty Shirley sounds
+and check the Laney name fallback. Recall a non-default sound and an empty
+preset with the page open. Check that the highlighted sound follows recall,
+that a failed load keeps the active sound and that closing returns to the
+gate, EQ and gain controls.
+
 The cabinet catalog tests cover all bundled WAVs and graphics references, both
 documented example mappings, snapping, omitted distances, duplicate captures,
 sparse/fractional positions, and extending the catalog with new equipment.
