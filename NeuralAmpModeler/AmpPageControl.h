@@ -9,8 +9,10 @@ public:
 
   void Open()
   {
+    if (!IsHidden()) return;
     mAmps = nam_amp::Load(Browser()->BundledPath());
     mSelection = {};
+    ShiftControls(kControlOffset);
     Hide(false);
     Sync();
     GetUI()->SetAllControlsDirty();
@@ -33,7 +35,7 @@ public:
   void Draw(IGraphics& g) override
   {
     g.FillRect(PluginColors::BACKGROUND, mRECT);
-    g.DrawText(nam_ui::Text(20.f, PluginColors::TEXT, EAlign::Near), "AMPLIFIER", Box(24, 12, 190, 50));
+    g.FillRoundRect(PluginColors::PANEL, Box(24, 252, 576, 394), 6.f);
     nam_ui::DrawButton(g, Close(), "Close", Hover(Close()));
     nam_ui::DrawButton(g, Library(), "File library / import...", Hover(Library()));
     nam_ui::DrawButton(g, Menu(), mSelection.amp < 0 ? "Select amplifier..." : mAmps[mSelection.amp].name.c_str(), Hover(Menu()), 14.f);
@@ -41,7 +43,7 @@ public:
     g.DrawLine(PluginColors::MUTED, x - 4, y - 2, x, y + 2);
     g.DrawLine(PluginColors::MUTED, x, y + 2, x + 4, y - 2);
 
-    const auto stage = Box(24, 62, 576, 290);
+    const auto stage = Box(24, 58, 576, 178);
     g.FillRoundRect(PluginColors::PANEL, stage, 6.f);
     if (mSelection.amp >= 0 && mImage.IsValid() && mImage.W() > 0 && mImage.H() > 0)
     {
@@ -56,7 +58,7 @@ public:
       if (!Browser()->CurrentFile().empty())
       {
         WDL_String file(Browser()->CurrentFile().c_str());
-        g.DrawText(nam_ui::Text(12.f, PluginColors::MUTED), file.get_filepart(), Box(24, 310, 576, 380));
+        g.DrawText(nam_ui::Text(12.f, PluginColors::MUTED), file.get_filepart(), Box(24, 184, 576, 246));
       }
     }
 
@@ -88,6 +90,7 @@ public:
   {
     if (Close().Contains(x, y))
     {
+      ShiftControls(-kControlOffset);
       Hide(true);
       GetUI()->SetAllControlsDirty();
     }
@@ -124,6 +127,17 @@ public:
   }
 
 private:
+  static constexpr float kControlOffset = 120.f;
+
+  void ShiftControls(float offset)
+  {
+    const auto move = [offset](IControl* control) {
+      control->SetTargetAndDrawRECTs(control->GetRECT().GetVShifted(offset));
+    };
+    GetUI()->ForControlInGroup("AMP_CONTROLS", move);
+    GetUI()->ForControlInGroup("EQ_KNOBS", move);
+  }
+
   NAMFileBrowserControl* Browser()
   {
     return GetUI()->GetControlWithTag(kCtrlTagModelFileBrowser)->As<NAMFileBrowserControl>();
@@ -150,10 +164,10 @@ private:
   bool Hover(const IRECT& bounds) const { return mMouseIsOver && bounds.Contains(mHoverX, mHoverY); }
   IRECT Box(float l, float t, float r, float b) const
   { return IRECT(mRECT.L + l, mRECT.T + t, mRECT.L + r, mRECT.T + b); }
-  IRECT Menu() const { return Box(164, 16, 464, 48); }
+  IRECT Menu() const { return Box(198, 16, 494, 48); }
   IRECT Close() const { return Box(510, 20, 576, 46); }
-  IRECT Library() const { return Box(24, 365, 186, 391); }
-  IRECT Arrow(int direction) const { return direction < 0 ? Box(36, 151, 74, 201) : Box(526, 151, 564, 201); }
+  IRECT Library() const { return Box(24, 19, 186, 45); }
+  IRECT Arrow(int direction) const { return direction < 0 ? Box(36, 93, 74, 143) : Box(526, 93, 564, 143); }
   IRECT SoundBounds(int index) const
   {
     const int count = static_cast<int>(mAmps[mSelection.amp].sounds.size());
@@ -164,7 +178,7 @@ private:
     const float width = 560.f / columns;
     const float height = 68.f / rows;
     const float x = 300.f + (index % columns - inRow * .5f) * width;
-    const float y = 297.f + row * height;
+    const float y = 184.f + row * height;
     return Box(x + 4, y, x + width - 4, y + height - 5);
   }
 

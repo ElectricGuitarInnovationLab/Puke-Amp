@@ -28,8 +28,11 @@
 #define PLUG_DOES_MPE 0
 #define PLUG_DOES_STATE_CHUNKS 1
 #define PLUG_HAS_UI 1
-#define PLUG_WIDTH 600
-#define PLUG_HEIGHT 400
+// The host opens at twice the fixed IGraphics layout size.
+#define AMP_LAYOUT_WIDTH 600
+#define AMP_LAYOUT_HEIGHT 400
+#define PLUG_WIDTH 1200
+#define PLUG_HEIGHT 800
 #define PLUG_FPS 60
 #define PLUG_SHARED_RESOURCES 0
 // The macOS VST3 host resizes the editor within the fixed 3:2 aspect ratio.
@@ -38,10 +41,10 @@
 #else
 #define PLUG_HOST_RESIZE 0
 #endif
-#define PLUG_MIN_WIDTH (PLUG_WIDTH / 2)
-#define PLUG_MIN_HEIGHT (PLUG_HEIGHT / 2)
-#define PLUG_MAX_WIDTH (PLUG_WIDTH * 4)
-#define PLUG_MAX_HEIGHT (PLUG_HEIGHT * 4)
+#define PLUG_MIN_WIDTH (AMP_LAYOUT_WIDTH / 2)
+#define PLUG_MIN_HEIGHT (AMP_LAYOUT_HEIGHT / 2)
+#define PLUG_MAX_WIDTH (AMP_LAYOUT_WIDTH * 4)
+#define PLUG_MAX_HEIGHT (AMP_LAYOUT_HEIGHT * 4)
 
 #define AUV2_ENTRY NeuralAmpModeler_Entry
 #define AUV2_ENTRY_STR "NeuralAmpModeler_Entry"

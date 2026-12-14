@@ -100,14 +100,15 @@ NeuralAmpModeler::NeuralAmpModeler(const InstanceInfo& info)
   mMakeGraphicsFunc = [&]() {
 
 #ifdef OS_IOS
-    auto scaleFactor = GetScaleForScreen(PLUG_WIDTH, PLUG_HEIGHT) * 0.85f;
+    auto scaleFactor = GetScaleForScreen(AMP_LAYOUT_WIDTH, AMP_LAYOUT_HEIGHT) * 0.85f;
 #else
-    auto scaleFactor = 1.0f;
+    constexpr float scaleFactor = static_cast<float>(PLUG_WIDTH) / AMP_LAYOUT_WIDTH;
+    static_assert(AMP_LAYOUT_HEIGHT * scaleFactor == PLUG_HEIGHT);
 #endif
 
-    auto* graphics = MakeGraphics(*this, PLUG_WIDTH, PLUG_HEIGHT, PLUG_FPS, scaleFactor);
-    graphics->SetScaleConstraints(static_cast<float>(PLUG_MIN_WIDTH) / PLUG_WIDTH,
-                                  static_cast<float>(PLUG_MAX_WIDTH) / PLUG_WIDTH);
+    auto* graphics = MakeGraphics(*this, AMP_LAYOUT_WIDTH, AMP_LAYOUT_HEIGHT, PLUG_FPS, scaleFactor);
+    graphics->SetScaleConstraints(static_cast<float>(PLUG_MIN_WIDTH) / AMP_LAYOUT_WIDTH,
+                                  static_cast<float>(PLUG_MAX_WIDTH) / AMP_LAYOUT_WIDTH);
     return graphics;
   };
 
@@ -281,24 +282,6 @@ NeuralAmpModeler::NeuralAmpModeler(const InstanceInfo& info)
                                   pGraphics->GetControlWithTag(kCtrlTagCabinetPage)->As<NAMCabinetPageControl>()->Open();
                                 }),
       kCtrlTagIRFileBrowser);
-    pGraphics->AttachControl(
-      new NAMSwitchControl(ngToggleArea, kNoiseGateActive, "Gate"));
-    pGraphics->AttachControl(new NAMSwitchControl(eqToggleArea, kEQActive, "EQ"));
-
-    // The knobs
-    pGraphics->AttachControl(new NAMKnobControl(inputKnobArea, kInputLevel, "INPUT", style));
-    pGraphics->AttachControl(new NAMKnobControl(noiseGateArea, kNoiseGateThreshold, "GATE", style));
-    pGraphics->AttachControl(
-      new NAMKnobControl(bassKnobArea, kToneBass, "BASS", style), -1, "EQ_KNOBS");
-    pGraphics->AttachControl(
-      new NAMKnobControl(midKnobArea, kToneMid, "MIDDLE", style), -1, "EQ_KNOBS");
-    pGraphics->AttachControl(
-      new NAMKnobControl(trebleKnobArea, kToneTreble, "TREBLE", style), -1, "EQ_KNOBS");
-    pGraphics->AttachControl(new NAMKnobControl(outputKnobArea, kOutputLevel, "OUTPUT", style));
-
-    // The meters
-    pGraphics->AttachControl(new NAMMeterControl<1>(inputMeterArea, style), kCtrlTagInputMeter);
-    pGraphics->AttachControl(new NAMMeterControl<2>(outputMeterArea, style), kCtrlTagOutputMeter);
 
     pGraphics->AttachControl(new NAMTextButtonControl(
       settingsButtonArea, "Settings",
@@ -306,7 +289,28 @@ NeuralAmpModeler::NeuralAmpModeler(const InstanceInfo& info)
         pGraphics->GetControlWithTag(kCtrlTagSettingsBox)->As<NAMSettingsPageControl>()->HideAnimated(false);
       }));
 
-    // Full-window pages must be above all main-page controls, including navigation.
+    // Keep the shared amp controls above the selector for drawing and hit testing.
+    pGraphics->AttachControl(new NAMAmpPageControl(b), kCtrlTagAmpPage)->Hide(true);
+    pGraphics->AttachControl(
+      new NAMSwitchControl(ngToggleArea, kNoiseGateActive, "Gate"), -1, "AMP_CONTROLS");
+    pGraphics->AttachControl(new NAMSwitchControl(eqToggleArea, kEQActive, "EQ"), -1, "AMP_CONTROLS");
+
+    // The knobs
+    pGraphics->AttachControl(new NAMKnobControl(inputKnobArea, kInputLevel, "INPUT", style), -1, "AMP_CONTROLS");
+    pGraphics->AttachControl(new NAMKnobControl(noiseGateArea, kNoiseGateThreshold, "GATE", style), -1, "AMP_CONTROLS");
+    pGraphics->AttachControl(
+      new NAMKnobControl(bassKnobArea, kToneBass, "BASS", style), -1, "EQ_KNOBS");
+    pGraphics->AttachControl(
+      new NAMKnobControl(midKnobArea, kToneMid, "MIDDLE", style), -1, "EQ_KNOBS");
+    pGraphics->AttachControl(
+      new NAMKnobControl(trebleKnobArea, kToneTreble, "TREBLE", style), -1, "EQ_KNOBS");
+    pGraphics->AttachControl(new NAMKnobControl(outputKnobArea, kOutputLevel, "OUTPUT", style), -1, "AMP_CONTROLS");
+
+    // The meters
+    pGraphics->AttachControl(new NAMMeterControl<1>(inputMeterArea, style), kCtrlTagInputMeter, "AMP_CONTROLS");
+    pGraphics->AttachControl(new NAMMeterControl<2>(outputMeterArea, style), kCtrlTagOutputMeter, "AMP_CONTROLS");
+
+    // The remaining pages cover both navigation and amp controls.
     pGraphics->AttachControl(
       new NAMFXPageControl(b, crossSVG, fileSVG, leftArrowSVG, rightArrowSVG, globeSVG, moveLeftSVG,
                            moveRightSVG, removePedalSVG, effectOffSVG, effectOnSVG, style),
@@ -318,7 +322,6 @@ NeuralAmpModeler::NeuralAmpModeler(const InstanceInfo& info)
                       kCtrlTagSettingsBox)
       ->Hide(true);
 
-    pGraphics->AttachControl(new NAMAmpPageControl(b), kCtrlTagAmpPage)->Hide(true);
     pGraphics->AttachControl(new NAMCabinetPageControl(b), kCtrlTagCabinetPage)->Hide(true);
 
     const auto slimKnobArea = b.GetCentredInside(120.f, 120.f);
@@ -771,11 +774,11 @@ void NeuralAmpModeler::OnParentWindowResize(int width, int height)
   {
     // Round upward by one float ULP to avoid truncating an exact window size
     // one pixel short when IGraphics converts the scaled dimensions to ints.
-    const float scale = std::nextafter(static_cast<float>(width) / PLUG_WIDTH,
+    const float scale = std::nextafter(static_cast<float>(width) / AMP_LAYOUT_WIDTH,
                                       static_cast<float>(PLUG_MAX_WIDTH));
     // Mouse coordinates are divided by this same draw scale in IGraphicsMac.
     // Do not notify resizeView from inside the host's onSize callback.
-    graphics->Resize(PLUG_WIDTH, PLUG_HEIGHT, scale, false);
+    graphics->Resize(AMP_LAYOUT_WIDTH, AMP_LAYOUT_HEIGHT, scale, false);
     PukeAmpGUITrace("plugin onSize applied editor=%dx%d logical=%dx%d draw-scale=%.4f window=%dx%d controls=%d",
                     GetEditorWidth(), GetEditorHeight(), graphics->Width(), graphics->Height(),
                     graphics->GetDrawScale(), graphics->WindowWidth(), graphics->WindowHeight(),

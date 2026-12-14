@@ -23,6 +23,7 @@ int main()
     assert(width == expectedWidth && height == expectedHeight);
     assert(nam_ui::ConstrainEditorSize(width, height, width, height));
   };
+  check(PLUG_WIDTH, PLUG_HEIGHT, 1200, 800);
   check(600, 400, 600, 400);
   check(900, 400, 900, 600); // Drag right edge.
   check(600, 600, 900, 600); // Drag bottom edge.
@@ -39,9 +40,9 @@ int main()
   {
     int w = width, h = width * 2 / 3;
     assert(nam_ui::ConstrainEditorSize(w, h, 600, 400));
-    const float scale = std::min(4.f, std::nextafter(float(w) / PLUG_WIDTH, float(PLUG_MAX_WIDTH)));
-    assert(int(PLUG_WIDTH * scale) == w);
-    assert(int(PLUG_HEIGHT * scale) == h);
+    const float scale = std::min(4.f, std::nextafter(float(w) / AMP_LAYOUT_WIDTH, float(PLUG_MAX_WIDTH)));
+    assert(int(AMP_LAYOUT_WIDTH * scale) == w);
+    assert(int(AMP_LAYOUT_HEIGHT * scale) == h);
   }
 
   for (int w = -100; w < 3000; w += 37)
