@@ -430,9 +430,11 @@ PukeAcoustic::PukeAcoustic(const InstanceInfo& info) : Plugin(info, MakeConfig(N
   }
 
   mMakeGraphicsFunc = [&]() {
-    auto* graphics = MakeGraphics(*this, PLUG_WIDTH, PLUG_HEIGHT, PLUG_FPS, 1.f);
-    graphics->SetScaleConstraints(static_cast<float>(PLUG_MIN_WIDTH) / PLUG_WIDTH,
-                                  static_cast<float>(PLUG_MAX_WIDTH) / PLUG_WIDTH);
+    constexpr float scaleFactor = static_cast<float>(PLUG_WIDTH) / ACOUSTIC_LAYOUT_WIDTH;
+    static_assert(ACOUSTIC_LAYOUT_HEIGHT * scaleFactor == PLUG_HEIGHT);
+    auto* graphics = MakeGraphics(*this, ACOUSTIC_LAYOUT_WIDTH, ACOUSTIC_LAYOUT_HEIGHT, PLUG_FPS, scaleFactor);
+    graphics->SetScaleConstraints(static_cast<float>(PLUG_MIN_WIDTH) / ACOUSTIC_LAYOUT_WIDTH,
+                                  static_cast<float>(PLUG_MAX_WIDTH) / ACOUSTIC_LAYOUT_WIDTH);
     return graphics;
   };
   mLayoutFunc = [&](IGraphics* g) {
@@ -499,7 +501,7 @@ PukeAcoustic::PukeAcoustic(const InstanceInfo& info) : Plugin(info, MakeConfig(N
       .WithValueText(DEFAULT_VALUE_TEXT.WithFGColor(panelBrown));
     const IColor panelTan(255, 207, 195, 180);
     const auto toggleStyle = buttonStyle.WithColor(kBG, panelTan);
-    g->AttachControl(new ILambdaControl(IRECT(372, 58, PLUG_WIDTH, PLUG_HEIGHT),
+    g->AttachControl(new ILambdaControl(IRECT(372, 58, ACOUSTIC_LAYOUT_WIDTH, ACOUSTIC_LAYOUT_HEIGHT),
       [this, artwork](ILambdaControl*, IGraphics& ctx, IRECT& bounds) {
         const std::array<std::string, 2> ids{Selection(0), Selection(1)};
         if (ids[0].empty() && ids[1].empty())
@@ -629,9 +631,9 @@ void PukeAcoustic::OnParentWindowResize(int width, int height)
   SetEditorSize(width, height);
   if (auto* graphics = GetUI())
   {
-    const float scale = std::nextafter(static_cast<float>(width) / PLUG_WIDTH,
+    const float scale = std::nextafter(static_cast<float>(width) / ACOUSTIC_LAYOUT_WIDTH,
                                        static_cast<float>(PLUG_MAX_WIDTH));
-    graphics->Resize(PLUG_WIDTH, PLUG_HEIGHT, scale, false);
+    graphics->Resize(ACOUSTIC_LAYOUT_WIDTH, ACOUSTIC_LAYOUT_HEIGHT, scale, false);
   }
 }
 
