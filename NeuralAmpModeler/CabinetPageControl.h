@@ -5,8 +5,8 @@
 class NAMCabinetPageControl : public IContainerBase
 {
 public:
-  explicit NAMCabinetPageControl(const IRECT& bounds)
-  : IContainerBase(bounds)
+  NAMCabinetPageControl(const IRECT& bounds, const nam_ui::Tolex& skin)
+  : IContainerBase(bounds), mSkin(skin)
   {
   }
 
@@ -17,8 +17,8 @@ public:
     {
       const float y = RowTop(i) + 30;
       mLevel[i] =
-        AddChildControl(new NAMKnobControl(Box(314, y, 386, y + 70), i ? kMicBLevel : kMicALevel, "LEVEL", style));
-      mPan[i] = AddChildControl(new NAMKnobControl(Box(392, y, 464, y + 70), i ? kMicBPan : kMicAPan, "PAN", style));
+        AddChildControl(new NAMKnobControl(Box(314, y, 386, y + 70), i ? kMicBLevel : kMicALevel, "LEVEL", style, mSkin.knob));
+      mPan[i] = AddChildControl(new NAMKnobControl(Box(392, y, 464, y + 70), i ? kMicBPan : kMicAPan, "PAN", style, mSkin.knob));
       auto selectRow = [this, i](IControl*) {
         mActive = i;
         SetDirty(false);
@@ -27,7 +27,7 @@ public:
       mPan[i]->SetActionFunction(selectRow);
     }
     mInvert = AddChildControl(
-      new NAMSwitchControl(Box(466, RowTop(1) + 41, 582, RowTop(1) + 69), kMicBInvert, "Invert polarity"));
+      new NAMSwitchControl(Box(466, RowTop(1) + 41, 582, RowTop(1) + 69), kMicBInvert, "Invert polarity", mSkin.on, mSkin.off));
   }
 
   void Open()
@@ -95,8 +95,8 @@ public:
 
   void Draw(IGraphics& g) override
   {
-    g.FillRect(PluginColors::BACKGROUND, mRECT);
-    Text(g, "CABINET & MICROPHONES", Box(24, 12, 308, 50), 20.f);
+    nam_ui::DrawTolex(g, mSkin.background, mRECT);
+    nam_ui::PrintedText(g, nam_ui::PageTitle(), "CABINET & MICROPHONES", Box(24, 12, 308, 50), mBlend);
     Button(g, CloseBounds(), "Close");
     Button(g, LibraryBounds(), mActive ? "Mic B IR library / import..." : "Mic A IR library / import...");
     Button(g, ClearBounds(), mActive ? "Clear Mic B" : "Clear Mic A");
@@ -117,7 +117,7 @@ public:
       g.FillRoundRect(PluginColors::PANEL, row, 5.f);
       if (mActive == i)
         g.DrawRoundRect(PluginColors::NAM_THEMECOLOR, row, 5.f);
-      Text(g, i ? "Mic B" : "Mic A", row.GetFromLeft(46).GetFromTop(30), 13.f);
+      Text(g, i ? "Mic B" : "Mic A", row.GetFromLeft(46).GetFromTop(30).GetTranslated(2, 1), 11.f);
       std::string mic = mPaths[i].empty() ? "Off" : "Custom IR";
       if (catalog && mLoaded[i] >= 0)
         mic = mCatalog.microphones[Recording(i).microphone].name;
@@ -586,20 +586,21 @@ private:
     text << value << "\"";
     return text.str();
   }
-  static void Text(IGraphics& g, const char* text, const IRECT& bounds, float size, const IColor& color = COLOR_WHITE)
-  { g.DrawText(nam_ui::Text(size, color), text, bounds); }
-  static void Button(IGraphics& g, const IRECT& bounds, const char* label, float size = 12.f)
-  { nam_ui::DrawButton(g, bounds, label, false, size); }
+  static void Text(IGraphics& g, const char* text, const IRECT& bounds, float size, const IColor& color = nam_ui::kCream)
+  { nam_ui::PrintedText(g, nam_ui::Text(size, color), text, bounds, IBlend{}); }
+  void Button(IGraphics& g, const IRECT& bounds, const char* label)
+  { nam_ui::DrawKeyLabel(g, mSkin.button, bounds, label); }
 
-  static void MenuButton(IGraphics& g, const IRECT& bounds, const char* label)
+  void MenuButton(IGraphics& g, const IRECT& bounds, const char* label)
   {
-    g.FillRoundRect(PluginColors::SURFACE, bounds, 4.f);
-    Text(g, label, bounds.GetReducedFromRight(14.f), 12.f);
+    nam_ui::DrawBrowser(g, mSkin.glass, bounds, mBlend);
+    Text(g, label, bounds.GetReducedFromRight(14.f), 11.f);
     const float x = bounds.R - 11.f, y = bounds.MH();
     g.DrawLine(PluginColors::MUTED, x - 3.f, y - 1.5f, x, y + 1.5f);
     g.DrawLine(PluginColors::MUTED, x, y + 1.5f, x + 3.f, y - 1.5f);
   }
 
+  nam_ui::Tolex mSkin;
   nam_cabinet::Catalog mCatalog;
   nam_cabinet::Mixer::Paths mPaths;
   std::array<int, 2> mPreview{-1, -1}, mLoaded{-1, -1};

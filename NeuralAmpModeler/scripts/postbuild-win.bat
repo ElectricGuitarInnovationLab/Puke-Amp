@@ -49,6 +49,13 @@ if not exist "%THIRD_PARTY_NOTICES%" (
   echo ThirdPartyNotices.txt not found at "%THIRD_PARTY_NOTICES%"
 )
 
+REM Standalone resolves Models relative to the running executable, including
+REM the IDE output. Packaged plugins already receive the complete Models tree.
+if /i "%FORMAT%"==".exe" (
+  xcopy /I /Y "%BUNDLED_MODELS%\GUI\other\PA_*.png" "%BUILD_DIR%\Models\GUI\other"
+  xcopy /I /Y "%BUNDLED_MODELS%\GUI\other\PA_*.png" "%BUILT_BINARY_DIR%Models\GUI\other"
+)
+
 REM Use quoted IF operands: "if x64 == \"x64\"" is false in cmd.exe; "if \"%VAR%\"==\"x64\"" works.
 if /i "%PLATFORM%"=="Win32" (
   if "%FORMAT%"==".exe" (

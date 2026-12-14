@@ -10,6 +10,7 @@
 #include <vector> // std::vector
 #include "IControls.h"
 #include "UITheme.h"
+#include "Tolex.h"
 #include "SettingsCredits.h"
 #include "IPlugPaths.h"
 #include "UserLibrary.h"
@@ -27,23 +28,30 @@ enum class NAMBrowserState
   Loaded // when file loaded, show "Clear" button
 };
 
-// Noninteractive flat surfaces used by every page.
+// Decorative page layers never intercept clicks on the controls above them.
 class NAMPanelControl : public IControl
 {
 public:
-  NAMPanelControl(const IRECT& bounds, const IColor& color = PluginColors::PANEL, float radius = 6.f)
-  : IControl(bounds), mColor(color), mRadius(radius) { SetIgnoreMouse(true); }
-  void Draw(IGraphics& g) override { g.FillRoundRect(mColor, mRECT, mRadius, &mBlend); }
+  NAMPanelControl(const IRECT& bounds, const IBitmap& image, bool background = false)
+  : IControl(bounds), mImage(image), mBackground(background) { SetIgnoreMouse(true); }
+  void Draw(IGraphics& g) override
+  {
+    if (mBackground)
+      nam_ui::DrawTolex(g, mImage, mRECT);
+    else
+      nam_ui::DrawPlate(g, mImage, mRECT, mRECT.H() < 60 ? 12.f : 18.f);
+  }
 private:
-  IColor mColor;
-  float mRadius;
+  IBitmap mImage;
+  bool mBackground;
 };
 
 class NAMTextButtonControl : public IButtonControlBase
 {
 public:
-  NAMTextButtonControl(const IRECT& bounds, const char* label, IActionFunction action)
-  : IButtonControlBase(bounds, action), mLabel(label) {}
+  NAMTextButtonControl(const IRECT& bounds, const char* label, IActionFunction action,
+                       const IBitmap& button = {})
+  : IButtonControlBase(bounds, action), mLabel(label), mButton(button) {}
   void OnMouseDown(float x, float y, const IMouseMod& mod) override
   {
     IButtonControlBase::OnMouseDown(x, y, mod);
@@ -52,33 +60,49 @@ public:
   }
   void Draw(IGraphics& g) override
   {
-    nam_ui::DrawButton(g, mRECT, mLabel.c_str(), mMouseIsOver, 12.f, &mBlend);
+    if (!mButton.IsValid())
+      return nam_ui::DrawButton(g, mRECT, mLabel.c_str(), mMouseIsOver, 12.f, &mBlend);
+    g.DrawFittedBitmap(mButton, mRECT, &mBlend);
+    const bool pressed = g.ControlIsCaptured(this);
+    if (pressed || mMouseIsOver)
+      g.FillRoundRect(pressed ? IColor(85, 0, 0, 0) : IColor(22, 255, 255, 255),
+                      mRECT.GetPadded(-2), 4.f, &mBlend);
+    nam_ui::PrintedText(g, nam_ui::Text(10, nam_ui::kCream), mLabel.c_str(), mRECT, mBlend);
   }
 private:
   std::string mLabel;
+  IBitmap mButton;
 };
 
 class NAMSquareButtonControl : public ISVGButtonControl
 {
 public:
-  NAMSquareButtonControl(const IRECT& bounds, IActionFunction af, const ISVG& svg)
-  : ISVGButtonControl(bounds, af, svg, svg)
+  NAMSquareButtonControl(const IRECT& bounds, IActionFunction af, const ISVG& svg, bool glass = false,
+                         const IBitmap& button = {})
+  : ISVGButtonControl(bounds, af, svg, svg), mGlass(glass), mButton(button)
   {
   }
 
   void Draw(IGraphics& g) override
   {
-    g.FillRoundRect(mMouseIsOver ? PluginColors::MOUSEOVER : PluginColors::SURFACE, mRECT, 4.f, &mBlend);
+    if (!mGlass)
+      nam_ui::DrawKey(g, mButton, mRECT, mMouseIsOver, g.ControlIsCaptured(this), &mBlend);
+    else if (mMouseIsOver)
+      g.FillRoundRect(IColor(35, 255, 255, 255), mRECT, 3.f, &mBlend);
     const auto icon = mRECT.GetCentredInside(std::min(20.f, mRECT.W() - 4.f), std::min(20.f, mRECT.H() - 4.f));
     g.DrawSVG(GetValue() > 0.5 ? mOnSVG : mOffSVG, icon, &mBlend, &PluginColors::TEXT, &PluginColors::TEXT);
   }
+protected:
+  bool mGlass;
+  IBitmap mButton;
 };
 
 class NAMEffectSlotButtonControl : public NAMSquareButtonControl
 {
 public:
-  NAMEffectSlotButtonControl(const IRECT& bounds, IActionFunction action, const ISVG& offSVG, const ISVG& onSVG, int number)
-  : NAMSquareButtonControl(bounds, action, offSVG)
+  NAMEffectSlotButtonControl(const IRECT& bounds, IActionFunction action, const ISVG& offSVG, const ISVG& onSVG,
+                            int number, const IBitmap& button)
+  : NAMSquareButtonControl(bounds, action, offSVG, false, button)
   , mEmptySVG(offSVG)
   , mLoadedSVG(onSVG)
   , mNumber(number)
@@ -102,7 +126,7 @@ public:
 
   void Draw(IGraphics& g) override
   {
-    g.FillRoundRect(mMouseIsOver ? PluginColors::MOUSEOVER : PluginColors::SURFACE, mRECT, 4.f, &mBlend);
+    nam_ui::DrawKey(g, mButton, mRECT, mMouseIsOver, g.ControlIsCaptured(this), &mBlend);
     const auto icon = mRECT.GetFromLeft(30.f).GetCentredInside(18.f, 18.f);
     const auto& iconColor = mLoaded ? PluginColors::NAM_THEMECOLOR : PluginColors::MUTED;
     g.DrawSVG(mOffSVG, icon, &mBlend, &iconColor, &iconColor);
@@ -151,31 +175,82 @@ private:
 class NAMKnobControl : public IVKnobControl
 {
 public:
-  NAMKnobControl(const IRECT& bounds, int paramIdx, const char* label, const IVStyle& style)
-  : IVKnobControl(bounds, paramIdx, label, style.WithValueText(style.valueText.WithVAlign(EVAlign::Bottom)), true) {}
+  NAMKnobControl(const IRECT& bounds, int paramIdx, const char* label, const IVStyle& style,
+                 const IBitmap& knob = {})
+  : IVKnobControl(bounds, paramIdx, label, style.WithValueText(style.valueText.WithVAlign(EVAlign::Bottom)), true)
+  , mKnob(knob) {}
+
+  void Draw(IGraphics& g) override
+  {
+    if (!mKnob.IsValid())
+      return IVKnobControl::Draw(g);
+    DrawWidget(g);
+    nam_ui::PrintedText(g, nam_ui::Text(9, nam_ui::kCream), GetLabelStr(), mRECT.GetFromTop(10), mBlend);
+    if (mValueMouseOver)
+      g.FillRoundRect(IColor(30, 255, 255, 255), mValueBounds, 3.f, &mBlend);
+    nam_ui::PrintedText(g, nam_ui::Text(10, nam_ui::kCream), mValueStr.Get(), mRECT.GetFromBottom(10), mBlend);
+  }
 
   void DrawWidget(IGraphics& g) override
   {
     const float radius = GetRadius() * 0.85f;
     const float cx = mWidgetBounds.MW(), cy = mWidgetBounds.MH();
     const float angle = mAngle1 + static_cast<float>(GetValue()) * (mAngle2 - mAngle1);
+    if (mKnob.IsValid())
+    {
+      // The amp picker repositions the live main controls. Scale the artwork
+      // inside the label/value gap without changing drag or text-entry bounds.
+      const float scale = std::min(1.f, (mRECT.H() - 24.f) / 68.f);
+      g.PathTransformSave();
+      g.PathTransformTranslate(mRECT.MW(), mRECT.MH() + scale);
+      g.PathTransformScale(scale, scale);
+      constexpr float x = 0.f, y = 0.f;
+      for (int i = 1; i <= 6; ++i)
+        g.FillCircle(IColor(32, 0, 0, 0), x, y + 5.f, 23.f + i, &mBlend);
+      g.DrawFittedBitmap(mKnob, IRECT(x - 25, y - 25, x + 25, y + 25), &mBlend);
+      for (int i = 0; i <= 24; ++i)
+        g.DrawRadialLine(COLOR_WHITE, x, y, mAngle1 + i * (mAngle2 - mAngle1) / 24.f, 29, 32, &mBlend, 0.45f);
+      if (angle > mAngle1)
+      {
+        g.DrawArc(IColor(60, 137, 56, 255), x, y, 27.5f, mAngle1, angle, &mBlend, 6.f);
+        g.DrawArc(IColor(255, 137, 56, 255), x, y, 27.5f, mAngle1, angle, &mBlend, 3.f);
+        g.DrawArc(IColor(230, 224, 192, 255), x, y, 27.5f, mAngle1, angle, &mBlend, 0.7f);
+      }
+      g.DrawRadialLine(COLOR_WHITE, x, y, angle, 9, 20.5f, &mBlend, 2.5f);
+      g.PathTransformRestore();
+      return;
+    }
     g.DrawArc(PluginColors::SURFACE, cx, cy, radius, mAngle1, mAngle2, &mBlend, 3.f);
     g.DrawArc(PluginColors::NAM_THEMECOLOR, cx, cy, radius, mAngle1, angle, &mBlend, 3.f);
     g.FillCircle(mMouseIsOver ? PluginColors::MOUSEOVER : PluginColors::SURFACE, cx, cy, radius - 5.f, &mBlend);
     g.DrawCircle(PluginColors::BORDER, cx, cy, radius - 5.f, &mBlend, 1.f);
     g.DrawRadialLine(PluginColors::TEXT, cx, cy, angle, radius * 0.38f, radius * 0.70f, &mBlend, 2.f);
   }
+private:
+  IBitmap mKnob;
 };
 
 class NAMSwitchControl : public ISwitchControlBase
 {
 public:
-  NAMSwitchControl(const IRECT& bounds, int paramIdx, const char* label)
-  : ISwitchControlBase(bounds, paramIdx), mLabel(label) {}
+  NAMSwitchControl(const IRECT& bounds, int paramIdx, const char* label,
+                   const IBitmap& on = {}, const IBitmap& off = {})
+  : ISwitchControlBase(bounds, paramIdx), mLabel(label), mOn(on), mOff(off) {}
 
   void Draw(IGraphics& g) override
   {
     const bool on = GetValue() > 0.5;
+    const auto& bitmap = on ? mOn : mOff;
+    if (bitmap.IsValid())
+    {
+      const auto slot = mRECT.GetFromLeft(32).GetCentredInside(31, 17);
+      g.DrawFittedBitmap(bitmap, slot, &mBlend);
+      if (mMouseIsOver)
+        g.FillRoundRect(IColor(26, 255, 255, 255), slot, 8.f, &mBlend);
+      nam_ui::PrintedText(g, nam_ui::Text(10, nam_ui::kCream, EAlign::Near),
+                          mLabel.c_str(), mRECT.GetReducedFromLeft(38), mBlend);
+      return;
+    }
     const auto track = mRECT.GetFromLeft(30.f).GetCentredInside(30.f, 16.f);
     g.FillRoundRect(on ? PluginColors::NAM_THEMECOLOR : PluginColors::SURFACE, track, 8.f, &mBlend);
     if (mMouseIsOver)
@@ -187,18 +262,29 @@ public:
   }
 private:
   std::string mLabel;
+  IBitmap mOn, mOff;
 };
 
 class NAMFileNameControl : public IVButtonControl
 {
+  bool mGlass;
 public:
-  NAMFileNameControl(const IRECT& bounds, const char* label, const IVStyle& style)
-  : IVButtonControl(bounds, DefaultClickActionFunc, label, style)
+  NAMFileNameControl(const IRECT& bounds, const char* label, const IVStyle& style, bool glass = false)
+  : IVButtonControl(bounds, DefaultClickActionFunc, label, style), mGlass(glass)
   {
   }
 
   void Draw(IGraphics& g) override
   {
+    if (mGlass)
+    {
+      if (mMouseIsOver)
+        g.FillRoundRect(IColor(20, 255, 255, 255), mRECT, 3.f, &mBlend);
+      g.PathClipRegion(mRECT);
+      nam_ui::PrintedText(g, nam_ui::Text(10), GetLabelStr(), mRECT.GetHPadded(-4), mBlend);
+      g.PathClipRegion();
+      return;
+    }
     if (mMouseIsOver)
       g.FillRoundRect(PluginColors::MOUSEOVER, mRECT, 4.f, &mBlend);
     g.PathClipRegion(mRECT);
@@ -214,6 +300,25 @@ public:
 
   void SetLabelAndTooltipEllipsizing(const WDL_String& fileName)
   {
+    if (mGlass && GetUI())
+    {
+      // Fit the actual glyphs once on selection. Preserve both ends of the
+      // filename and never split a UTF-8 character at the ellipsis.
+      const std::string name(fileName.get_filepart());
+      std::string label = name;
+      size_t left = name.size() / 2, right = left;
+      IRECT measured;
+      while (left && right < name.size() &&
+             GetUI()->MeasureText(nam_ui::Text(10), label.c_str(), measured) > mRECT.W() - 8.f)
+      {
+        do { --left; } while (left && (name[left] & 0xc0) == 0x80);
+        do { ++right; } while (right < name.size() && (name[right] & 0xc0) == 0x80);
+        label = name.substr(0, left) + "..." + name.substr(right);
+      }
+      SetLabelStr(label.c_str());
+      SetTooltip(name.c_str());
+      return;
+    }
     auto EllipsizeFilePath = [](const char* filePath, size_t prefixLength, size_t suffixLength, size_t maxLength) {
       const std::string ellipses = "...";
       assert(maxLength <= (prefixLength + suffixLength + ellipses.size()));
@@ -239,14 +344,14 @@ public:
 class NAMGetButtonControl : public NAMSquareButtonControl
 {
 public:
-  NAMGetButtonControl(const IRECT& bounds, const char* label, const char* url, const ISVG& globeSVG)
+  NAMGetButtonControl(const IRECT& bounds, const char* label, const char* url, const ISVG& globeSVG, bool glass = false)
   : NAMSquareButtonControl(
       bounds,
       [url](IControl* pCaller) {
         WDL_String fullURL(url);
         pCaller->GetUI()->OpenURL(fullURL.Get());
       },
-      globeSVG)
+      globeSVG, glass)
   {
     SetTooltip(label);
   }
@@ -260,8 +365,9 @@ public:
                         const ISVG& clearSVG, const ISVG& leftSVG, const ISVG& rightSVG,
                         const ISVG& globeSVG, const char* getButtonLabel, const char* getButtonURL,
                         const char* bundledModelsSubdirectory, bool scanRecursively = true,
-                        IActionFunction graphicalOpen = nullptr)
+                        IActionFunction graphicalOpen = nullptr, const IBitmap& glass = {})
   : IDirBrowseControlBase(bounds, fileExtension, false, scanRecursively)
+  , mGlass(glass)
   , mGraphicalOpen(graphicalOpen)
   , mClearMsgTag(clearMsgTag)
   , mDefaultLabelStr(labelStr)
@@ -280,7 +386,7 @@ public:
     mIgnoreMouse = true;
   }
 
-  void Draw(IGraphics& g) override { g.FillRoundRect(PluginColors::SURFACE, mRECT, 4.f, &mBlend); }
+  void Draw(IGraphics& g) override { nam_ui::DrawBrowser(g, mGlass, mRECT, mBlend); }
 
   const std::string& CurrentFile() const { return mCurrentFile; }
 
@@ -441,24 +547,24 @@ public:
     const auto rightButtonBounds = padded.ReduceFromLeft(hideArrows ? 0.f : buttonWidth);
     const auto fileNameButtonBounds = padded;
 
-    AddChildControl(new NAMSquareButtonControl(loadFileButtonBounds, DefaultClickActionFunc, mLoadSVG))
+    AddChildControl(new NAMSquareButtonControl(loadFileButtonBounds, DefaultClickActionFunc, mLoadSVG, mGlass.IsValid()))
       ->SetAnimationEndActionFunction(loadFileFunc);
     if (!hideArrows)
     {
-      AddChildControl(new NAMSquareButtonControl(leftButtonBounds, DefaultClickActionFunc, mLeftSVG))
+      AddChildControl(new NAMSquareButtonControl(leftButtonBounds, DefaultClickActionFunc, mLeftSVG, mGlass.IsValid()))
         ->SetAnimationEndActionFunction(prevFileFunc);
-      AddChildControl(new NAMSquareButtonControl(rightButtonBounds, DefaultClickActionFunc, mRightSVG))
+      AddChildControl(new NAMSquareButtonControl(rightButtonBounds, DefaultClickActionFunc, mRightSVG, mGlass.IsValid()))
         ->SetAnimationEndActionFunction(nextFileFunc);
     }
-    AddChildControl(mFileNameControl = new NAMFileNameControl(fileNameButtonBounds, mDefaultLabelStr.Get(), mStyle))
+    AddChildControl(mFileNameControl = new NAMFileNameControl(fileNameButtonBounds, mDefaultLabelStr.Get(), mStyle, mGlass.IsValid()))
       ->SetAnimationEndActionFunction(chooseFileFunc);
 
     // creates both right-side controls but only show one based on state
-    mClearButton = new NAMSquareButtonControl(clearAndGetButtonBounds, DefaultClickActionFunc, mClearSVG);
+    mClearButton = new NAMSquareButtonControl(clearAndGetButtonBounds, DefaultClickActionFunc, mClearSVG, mGlass.IsValid());
     mClearButton->SetAnimationEndActionFunction(clearFileFunc);
     AddChildControl(mClearButton);
 
-    mGetButton = new NAMGetButtonControl(clearAndGetButtonBounds, mGetButtonLabel, mGetButtonURL, mGlobeSVG);
+    mGetButton = new NAMGetButtonControl(clearAndGetButtonBounds, mGetButtonLabel, mGetButtonURL, mGlobeSVG, mGlass.IsValid());
     AddChildControl(mGetButton);
 
     // initialize control visibility
@@ -546,6 +652,7 @@ private:
         page->OnMsgFromDelegate(msgTag, dataSize, data);
   }
 
+  IBitmap mGlass;
   IActionFunction mGraphicalOpen;
   std::string LibraryCategory() const
   {
@@ -628,41 +735,15 @@ private:
     }
   }
 
-  static void AppendPathComponent(WDL_String& path, const char* component)
-  {
-    if (!CStringHasContents(path.Get()) || !CStringHasContents(component))
-      return;
-
-    if (!WDL_IS_DIRCHAR(path.Get()[path.GetLength() - 1]))
-      path.Append(WDL_DIRCHAR_STR);
-    path.Append(component);
-  }
-
   bool ResolveBundledModelsPath(WDL_String& path)
   {
     path.Set("");
-    if (!CStringHasContents(mBundledModelsSubdirectory.Get()) || GetUI() == nullptr)
+    if (!CStringHasContents(mBundledModelsSubdirectory.Get()) || !GetUI())
       return false;
-
-    BundleResourcePath(path,
-#ifdef OS_WIN
-                       static_cast<PluginIDType>(GetUI()->GetWinModuleHandle())
-#elif defined OS_MAC || defined OS_IOS
-                       GetUI()->GetBundleID()
-#else
-                       nullptr
-#endif
-    );
-
-    if (!CStringHasContents(path.Get()))
-    {
-#ifdef OS_WIN
-      PluginPath(path, static_cast<PluginIDType>(GetUI()->GetWinModuleHandle()));
-#endif
-    }
-
-    AppendPathComponent(path, "Models");
-    AppendPathComponent(path, mBundledModelsSubdirectory.Get());
+    const auto root = nam_ui::BundledModelsRoot(*GetUI());
+    if (root.empty())
+      return false;
+    path.Set(nam_library::PathString(root / std::filesystem::u8path(mBundledModelsSubdirectory.Get())).c_str());
     return DirectoryExists(path);
   }
 
@@ -733,16 +814,17 @@ class NAMPresetBrowserControl : public IDirBrowseControlBase
 {
 public:
   NAMPresetBrowserControl(const IRECT& bounds, const IVStyle& style, const ISVG& saveSVG,
-                          const ISVG& openSVG)
+                          const ISVG& openSVG, const IBitmap& glass = {})
   : IDirBrowseControlBase(bounds, "fxp", false, true)
   , mStyle(style.WithColor(kFG, COLOR_TRANSPARENT).WithDrawFrame(false))
   , mSaveSVG(saveSVG)
   , mOpenSVG(openSVG)
+  , mGlass(glass)
   {
     mIgnoreMouse = true;
   }
 
-  void Draw(IGraphics& g) override { g.FillRoundRect(PluginColors::SURFACE, mRECT, 4.f, &mBlend); }
+  void Draw(IGraphics& g) override { nam_ui::DrawBrowser(g, mGlass, mRECT, mBlend); }
 
   void OnAttached() override
   {
@@ -802,15 +884,15 @@ public:
     const auto saveArea = padded.ReduceFromLeft(28.f).GetCentredInside(iconSize, iconSize);
     const auto openArea = padded.ReduceFromRight(28.f).GetCentredInside(iconSize, iconSize);
 
-    auto* saveButton = AddChildControl(new NAMSquareButtonControl(saveArea, DefaultClickActionFunc, mSaveSVG));
+    auto* saveButton = AddChildControl(new NAMSquareButtonControl(saveArea, DefaultClickActionFunc, mSaveSVG, mGlass.IsValid()));
     saveButton->SetTooltip("Save preset");
     saveButton->SetAnimationEndActionFunction(savePreset);
 
-    auto* openButton = AddChildControl(new NAMSquareButtonControl(openArea, DefaultClickActionFunc, mOpenSVG));
+    auto* openButton = AddChildControl(new NAMSquareButtonControl(openArea, DefaultClickActionFunc, mOpenSVG, mGlass.IsValid()));
     openButton->SetTooltip("Open preset file");
     openButton->SetAnimationEndActionFunction(openPreset);
 
-    mPresetNameControl = new NAMFileNameControl(padded, "Choose Preset...", mStyle);
+    mPresetNameControl = new NAMFileNameControl(padded, "Choose Preset...", mStyle, mGlass.IsValid());
     AddChildControl(mPresetNameControl);
     mPresetNameControl->SetTooltip("Choose a factory, user, or imported preset");
     mPresetNameControl->SetAnimationEndActionFunction(choosePreset);
@@ -886,22 +968,7 @@ private:
 
   void ResolvePaths()
   {
-    WDL_String resourcePath;
-    BundleResourcePath(resourcePath,
-#ifdef OS_WIN
-                       static_cast<PluginIDType>(GetUI()->GetWinModuleHandle())
-#elif defined OS_MAC || defined OS_IOS
-                       GetUI()->GetBundleID()
-#else
-                       nullptr
-#endif
-    );
-#ifdef OS_WIN
-    if (!resourcePath.GetLength())
-      PluginPath(resourcePath, static_cast<PluginIDType>(GetUI()->GetWinModuleHandle()));
-#endif
-    AppendPathComponent(resourcePath, "Models");
-    mBundledModelsRoot = resourcePath.Get();
+    mBundledModelsRoot = nam_library::PathString(nam_ui::BundledModelsRoot(*GetUI()));
     const auto factoryPath = std::filesystem::u8path(mBundledModelsRoot) / "Presets";
     mFactoryPresetDirectory = factoryPath.string();
 
@@ -1053,6 +1120,7 @@ private:
 
   IVStyle mStyle;
   ISVG mSaveSVG, mOpenSVG;
+  IBitmap mGlass;
   NAMFileNameControl* mPresetNameControl = nullptr;
   std::string mBundledModelsRoot;
   std::string mFactoryPresetDirectory;
@@ -1073,10 +1141,11 @@ class NAMMeterControl : public IVPeakAvgMeterControl<Channels>
   static constexpr float KMeterMin = -70.0f;
   static constexpr float KMeterMax = -0.01f;
 public:
-  NAMMeterControl(const IRECT& bounds, const IVStyle& style)
+  NAMMeterControl(const IRECT& bounds, const IVStyle& style, const IBitmap& well = {})
   : IVPeakAvgMeterControl<Channels>(bounds, "", style.WithShowValue(false).WithShowLabel(false)
                               .WithDrawFrame(false).WithWidgetFrac(1.f).WithColor(kX1, PluginColors::TEXT),
                             EDirection::Vertical, {}, 0, KMeterMin, KMeterMax, {})
+  , mWell(well)
   {
     this->SetPeakSize(2.f);
     this->mPeakValues.fill(0.f);
@@ -1085,7 +1154,28 @@ public:
 
   void DrawBackground(IGraphics& g, const IRECT& r) override
   {
-    g.FillRoundRect(PluginColors::BACKGROUND, r, 3.f, &this->mBlend);
+    if (mWell.IsValid())
+      g.DrawFittedBitmap(mWell, r, &this->mBlend);
+    else
+      g.FillRoundRect(PluginColors::BACKGROUND, r, 3.f, &this->mBlend);
+  }
+
+  void MakeTrackRects(const IRECT& bounds) override
+  {
+    // Map the entire level range, including held peaks, into the well.
+    if (mWell.IsValid())
+      this->mWidgetBounds = bounds.GetPadded(-1.5f, -3.f, -1.5f, -3.f);
+    IVPeakAvgMeterControl<Channels>::MakeTrackRects(this->mWidgetBounds);
+  }
+
+  void DrawTrack(IGraphics& g, const IRECT& r, int chIdx) override
+  {
+    const bool skin = mWell.IsValid();
+    if (skin)
+      g.PathClipRegion(this->mWidgetBounds);
+    IVPeakAvgMeterControl<Channels>::DrawTrack(g, r, chIdx);
+    if (skin)
+      g.PathClipRegion();
   }
 
   void DrawTrackHandle(IGraphics& g, const IRECT& r, int chIdx, bool aboveBaseValue) override
@@ -1093,6 +1183,8 @@ public:
     if (r.H() > 1.f)
       g.FillRect(PluginColors::NAM_THEMECOLOR, r, &this->mBlend);
   }
+private:
+  IBitmap mWell;
 };
 
 // Container where we can refer to children by names instead of indices
@@ -1211,6 +1303,19 @@ public:
   : IVRadioButtonControl(
       bounds, paramIdx, {}, "Output Mode", style, EVShape::Ellipse, EDirection::Vertical, buttonSize) {};
 
+  void DrawButton(IGraphics& g, const IRECT& bounds, bool selected, bool hover, ETabSegment, bool disabled) override
+  {
+    const float x = bounds.MW(), y = bounds.MH();
+    const auto rim = hover && !disabled ? nam_ui::kCream : PluginColors::MUTED;
+    g.FillCircle(COLOR_BLACK, x, y, 5.f, &mBlend);
+    g.DrawCircle(rim, x, y, 5.f, &mBlend, 0.7f);
+    if (selected)
+    {
+      g.FillCircle(disabled ? PluginColors::MUTED : PluginColors::NAM_THEMECOLOR, x, y, 4.f, &mBlend);
+      g.FillCircle(IColor(160, 255, 255, 255), x - 1, y - 1, 1.3f, &mBlend);
+    }
+  }
+
   void SetNormalizedDisable(const bool disable)
   {
     // HACK non-DRY string and hard-coded indices
@@ -1242,8 +1347,9 @@ public:
                    const ISVG& leftSVG, const ISVG& rightSVG, const ISVG& globeSVG,
                    const ISVG& moveLeftSVG, const ISVG& moveRightSVG,
                    const ISVG& removePedalSVG, const ISVG& effectOffSVG, const ISVG& effectOnSVG,
-                   const IVStyle& style)
+                   const IVStyle& style, const nam_ui::Tolex& skin)
   : IContainerBaseWithNamedChildren(bounds)
+  , mSkin(skin)
   , mCloseSVG(closeSVG)
   , mFileSVG(fileSVG)
   , mLeftSVG(leftSVG)
@@ -1322,20 +1428,21 @@ public:
     const auto box = [bounds](float l, float t, float r, float b) {
       return IRECT(bounds.L + l, bounds.T + t, bounds.L + r, bounds.T + b);
     };
-    AddChildControl(new NAMPanelControl(bounds, PluginColors::BACKGROUND, 0.f));
-    AddChildControl(new NAMPanelControl(box(24, 64, 576, 112)));
-    AddChildControl(new NAMPanelControl(box(24, 174, 576, 306)));
-    AddChildControl(new IVLabelControl(box(24, 16, 500, 48), "DRIVE PEDAL FX CHAIN", nam_ui::LabelStyle(20.f)))
+    AddChildControl(new NAMPanelControl(bounds, mSkin.background, true));
+    AddChildControl(new NAMPanelControl(box(24, 64, 576, 112), mSkin.plate));
+    AddChildControl(new NAMPanelControl(box(24, 174, 576, 306), mSkin.plate));
+    AddChildControl(new IVLabelControl(box(24, 16, 500, 48), "DRIVE PEDAL FX CHAIN",
+                                      nam_ui::ControlStyle().WithValueText(nam_ui::PageTitle())))
       ->SetIgnoreMouse(true);
     AddChildControl(new NAMTextButtonControl(box(510, 20, 576, 46), "Close",
-      [this](IControl*) { HidePage(true); }))->SetTooltip("Close Drive Pedal FX chain");
+      [this](IControl*) { HidePage(true); }, mSkin.button))->SetTooltip("Close Drive Pedal FX chain");
 
     const auto slotArea = box(28, 72, 572, 104);
     for (int slot = 0; slot < kMaxFXSlots; ++slot)
     {
       auto cell = slotArea.GetGridCell(0, slot, 1, kMaxFXSlots).GetCentredInside(54.f, 32.f);
       mSlotButtons[slot] = new NAMEffectSlotButtonControl(
-        cell, [this, slot](IControl*) { SelectSlot(slot); }, mEffectOffSVG, mEffectOnSVG, slot + 1);
+        cell, [this, slot](IControl*) { SelectSlot(slot); }, mEffectOffSVG, mEffectOnSVG, slot + 1, mSkin.button);
       AddChildControl(mSlotButtons[slot]);
     }
 
@@ -1354,7 +1461,7 @@ public:
     };
     mBrowser = new NAMFileBrowserControl(
       browserArea, kMsgTagClearFXModel, "Select pedal model...", "nam", completion, mStyle, mFileSVG,
-      mCloseSVG, mLeftSVG, mRightSVG, mGlobeSVG, "", "", "FX", true);
+      mCloseSVG, mLeftSVG, mRightSVG, mGlobeSVG, "", "", "FX", true, nullptr, mSkin.glass);
     AddChildControl(mBrowser, kCtrlTagFXFileBrowser);
 
     const auto controlsArea = box(36, 184, 564, 298);
@@ -1363,23 +1470,23 @@ public:
     for (int i = 0; i < 5; ++i)
     {
       auto area = controlsArea.GetGridCell(0, i, 1, 5).GetPadded(-3.f);
-      mKnobs[i] = new NAMKnobControl(area, FXParamIndex(0, offsets[i]), labels[i], mStyle);
+      mKnobs[i] = new NAMKnobControl(area, FXParamIndex(0, offsets[i]), labels[i], mStyle, mSkin.knob);
       AddChildControl(mKnobs[i]);
     }
 
     mSlotSwitch = new NAMSwitchControl(box(24, 318, 196, 346),
-                                       FXParamIndex(0, kFXEnabledOffset), "Pedal enabled");
+                                       FXParamIndex(0, kFXEnabledOffset), "Pedal enabled", mSkin.on, mSkin.off);
     AddChildControl(mSlotSwitch);
 
     const auto editButtons = box(440, 316, 576, 350);
     AddChildControl(new NAMSquareButtonControl(editButtons.GetGridCell(0, 0, 1, 3).GetPadded(-2.f),
       [this](IControl*) { if (mSelectedSlot > 0) { PLUG()->MoveFXModel(mSelectedSlot, mSelectedSlot - 1); SelectSlot(mSelectedSlot - 1); } },
-      mMoveLeftSVG))->SetTooltip("Move pedal left");
+      mMoveLeftSVG, false, mSkin.button))->SetTooltip("Move pedal left");
     AddChildControl(new NAMSquareButtonControl(editButtons.GetGridCell(0, 1, 1, 3).GetPadded(-2.f),
       [this](IControl*) { if (mSelectedSlot + 1 < kMaxFXSlots) { PLUG()->MoveFXModel(mSelectedSlot, mSelectedSlot + 1); SelectSlot(mSelectedSlot + 1); } },
-      mMoveRightSVG))->SetTooltip("Move pedal right");
+      mMoveRightSVG, false, mSkin.button))->SetTooltip("Move pedal right");
     AddChildControl(new NAMSquareButtonControl(editButtons.GetGridCell(0, 2, 1, 3).GetPadded(-2.f),
-      [this](IControl*) { PLUG()->ClearFXModel(mSelectedSlot); RefreshFromPlugin(); }, mRemovePedalSVG))
+      [this](IControl*) { PLUG()->ClearFXModel(mSelectedSlot); RefreshFromPlugin(); }, mRemovePedalSVG, false, mSkin.button))
       ->SetTooltip("Remove pedal");
 
     AddChildControl(new IVLabelControl(box(152, 360, 576, 386), "Pedals run before the amp.",
@@ -1394,7 +1501,7 @@ public:
           return;
         }
       }
-    }))->SetTooltip("Select the first empty pedal slot");
+    }, mSkin.button))->SetTooltip("Select the first empty pedal slot");
 
     SelectSlot(0);
   }
@@ -1414,6 +1521,7 @@ private:
     mSlotSwitch->SetValueFromDelegate(PLUG()->GetParam(enabledIdx)->GetNormalized());
   }
 
+  nam_ui::Tolex mSkin;
   ISVG mCloseSVG, mFileSVG, mLeftSVG, mRightSVG, mGlobeSVG;
   ISVG mMoveLeftSVG, mMoveRightSVG, mRemovePedalSVG, mEffectOffSVG, mEffectOnSVG;
   IVStyle mStyle;
@@ -1427,8 +1535,10 @@ private:
 class NAMSettingsPageControl : public IContainerBaseWithNamedChildren
 {
 public:
-  NAMSettingsPageControl(const IRECT& bounds, const ISVG& ratLogoSVG, const IVStyle& radioButtonStyle)
+  NAMSettingsPageControl(const IRECT& bounds, const ISVG& ratLogoSVG, const IVStyle& radioButtonStyle,
+                         const nam_ui::Tolex& skin)
   : IContainerBaseWithNamedChildren(bounds)
+  , mSkin(skin)
   , mRadioButtonStyle(radioButtonStyle)
   , mRatLogoSVG(ratLogoSVG)
   {
@@ -1466,31 +1576,33 @@ public:
     const auto box = [bounds](float l, float t, float r, float b) {
       return IRECT(bounds.L + l, bounds.T + t, bounds.L + r, bounds.T + b);
     };
-    AddChildControl(new NAMPanelControl(bounds, PluginColors::BACKGROUND, 0.f));
-    AddChildControl(new NAMPanelControl(box(24, 76, 286, 244)));
-    AddChildControl(new NAMPanelControl(box(298, 76, 576, 244)));
-    AddChildControl(new NAMPanelControl(box(24, 260, 576, 376)));
+    AddChildControl(new NAMPanelControl(bounds, mSkin.background, true));
+    AddChildControl(new NAMPanelControl(box(24, 76, 286, 244), mSkin.plate));
+    AddChildControl(new NAMPanelControl(box(298, 76, 576, 244), mSkin.plate));
+    AddChildControl(new NAMPanelControl(box(24, 260, 576, 376), mSkin.plate));
     const auto label = [this](const IRECT& area, const char* text, float size, const IColor& color) {
       AddChildControl(new IVLabelControl(area, text, nam_ui::LabelStyle(size, color, EAlign::Near)))
         ->SetIgnoreMouse(true);
     };
-    AddChildControl(new IVLabelControl(box(24, 16, 500, 48), "SETTINGS", nam_ui::LabelStyle(20.f)))
+    AddChildControl(new IVLabelControl(box(24, 16, 500, 48), "SETTINGS",
+                                      nam_ui::ControlStyle().WithValueText(nam_ui::PageTitle())))
       ->SetIgnoreMouse(true);
-    label(box(40, 88, 270, 116), "INPUT CALIBRATION", 13.f, PluginColors::TEXT);
+    label(box(40, 88, 270, 116), "INPUT CALIBRATION", 13.f, nam_ui::kCream);
     label(box(40, 124, 270, 146), "0 dBFS input corresponds to", 12.f, PluginColors::MUTED);
     auto* inputLevelControl = AddNamedChildControl(
-      new InputLevelControl(box(40, 154, 170, 188), kInputCalibrationLevel, nam_ui::Text(16.f)),
+      new InputLevelControl(box(40, 154, 170, 188), kInputCalibrationLevel, nam_ui::Text(14, nam_ui::kCream), mSkin.glass),
       mControlNames.inputCalibrationLevel, kCtrlTagInputCalibrationLevel);
     inputLevelControl->SetTooltip(
       "The analog level, in dBu RMS, that corresponds to digital level of 0 dBFS peak in the host as its signal "
       "enters this plugin.");
-    AddNamedChildControl(new NAMSwitchControl(box(40, 204, 270, 230), kCalibrateInput, "Calibrate input"),
+    AddNamedChildControl(new NAMSwitchControl(box(40, 204, 270, 230), kCalibrateInput, "Calibrate input", mSkin.on, mSkin.off),
                          mControlNames.calibrateInput, kCtrlTagCalibrateInput);
 
-    label(box(314, 88, 560, 116), "OUTPUT MODE", 13.f, PluginColors::TEXT);
+    label(box(314, 88, 560, 116), "OUTPUT MODE", 13.f, nam_ui::kCream);
     auto* outputModeControl = AddNamedChildControl(
       new OutputModeControl(box(314, 126, 560, 228), kOutputMode,
-                            mRadioButtonStyle.WithShowLabel(false).WithValueText(nam_ui::Text(12.f)), 10.f),
+                            mRadioButtonStyle.WithShowLabel(false).WithColor(kON, nam_ui::kCream)
+                              .WithColor(kX1, PluginColors::MUTED).WithValueText(nam_ui::Text(12.f)), 10.f),
       mControlNames.outputMode, kCtrlTagOutputMode);
     outputModeControl->SetTooltip(
       "How to adjust the level of the output.\nRaw=No adjustment.\nNormalized=Adjust the level so that all models "
@@ -1508,7 +1620,7 @@ public:
     AddChildControl(new nam_ui::SettingsCredits(box(298, 278, 564, 358),
                                                 nam_ui::Text(10.f, PluginColors::MUTED, EAlign::Near), build.Get()));
     AddChildControl(new NAMTextButtonControl(box(510, 20, 576, 46), "Close",
-                                            [this](IControl*) { HideAnimated(true); }));
+                                            [this](IControl*) { HideAnimated(true); }, mSkin.button));
     OnResize();
   }
 
@@ -1520,6 +1632,7 @@ public:
   };
 
 private:
+  nam_ui::Tolex mSkin;
   IVStyle mRadioButtonStyle;
   ISVG mRatLogoSVG;
 
@@ -1533,16 +1646,19 @@ private:
 
   class InputLevelControl : public IEditableTextControl
   {
+    IBitmap mGlass;
   public:
-    InputLevelControl(const IRECT& bounds, int paramIdx, const IText& text)
-    : IEditableTextControl(bounds, "", text, COLOR_TRANSPARENT)
+    InputLevelControl(const IRECT& bounds, int paramIdx, const IText& text, const IBitmap& glass)
+    : IEditableTextControl(bounds, "", text, COLOR_TRANSPARENT), mGlass(glass)
     {
       SetParamIdx(paramIdx);
     };
 
     void Draw(IGraphics& g) override
     {
-      g.FillRoundRect(mMouseIsOver ? PluginColors::MOUSEOVER : PluginColors::SURFACE, mRECT, 4.f, &mBlend);
+      nam_ui::DrawBrowser(g, mGlass, mRECT, mBlend);
+      if (mMouseIsOver)
+        g.FillRoundRect(IColor(22, 255, 255, 255), mRECT.GetPadded(-2), 4.f, &mBlend);
       ITextControl::Draw(g);
     };
 

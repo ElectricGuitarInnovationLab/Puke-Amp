@@ -154,24 +154,24 @@ NeuralAmpModeler::NeuralAmpModeler(const InstanceInfo& info)
     const auto ratLogoSVG = pGraphics->LoadSVG(RAT_LOGO_FN);
 
     const auto b = pGraphics->GetBounds();
-    const auto presetBrowserArea = IRECT(24.f, 70.f, 576.f, 104.f);
-    const auto knobsArea = IRECT(48.f, 140.f, 552.f, 238.f);
+    const auto presetBrowserArea = IRECT(24.f, 68.f, 578.f, 103.f);
+    const auto knobsArea = IRECT(49.f, 140.f, 553.f, 238.f);
     const auto inputKnobArea = knobsArea.GetGridCell(0, kInputLevel, 1, numKnobs);
     const auto noiseGateArea = knobsArea.GetGridCell(0, kNoiseGateThreshold, 1, numKnobs);
     const auto bassKnobArea = knobsArea.GetGridCell(0, kToneBass, 1, numKnobs);
     const auto midKnobArea = knobsArea.GetGridCell(0, kToneMid, 1, numKnobs);
     const auto trebleKnobArea = knobsArea.GetGridCell(0, kToneTreble, 1, numKnobs);
     const auto outputKnobArea = knobsArea.GetGridCell(0, kOutputLevel, 1, numKnobs);
-    const auto ngToggleArea = IRECT(132.f, 243.f, 222.f, 266.f);
-    const auto eqToggleArea = IRECT(300.f, 243.f, 390.f, 266.f);
-    const auto modelArea = IRECT(96.f, 291.f, 526.f, 325.f);
+    const auto ngToggleArea = IRECT(133.f, 244.f, 223.f, 268.f);
+    const auto eqToggleArea = IRECT(300.f, 244.f, 390.f, 268.f);
+    const auto modelArea = IRECT(96.f, 293.f, 529.f, 328.f);
     const auto slimIconArea = IRECT(538.f, 295.f, 576.f, 321.f);
-    const auto irArea = IRECT(96.f, 342.f, 462.f, 376.f);
-    const auto irToggleArea = IRECT(478.f, 345.f, 576.f, 373.f);
-    const auto inputMeterArea = IRECT(33.f, 155.f, 41.f, 231.f);
-    const auto outputMeterArea = IRECT(559.f, 155.f, 567.f, 231.f);
-    const auto settingsButtonArea = IRECT(510.f, 20.f, 576.f, 46.f);
-    const auto fxButtonArea = IRECT(428.f, 20.f, 502.f, 46.f);
+    const auto irArea = IRECT(96.f, 345.f, 465.f, 379.f);
+    const auto irToggleArea = IRECT(479.f, 349.f, 577.f, 377.f);
+    const auto inputMeterArea = IRECT(32.f, 154.5f, 42.f, 233.5f);
+    const auto outputMeterArea = IRECT(559.f, 154.5f, 569.f, 233.5f);
+    const auto settingsButtonArea = IRECT(511.f, 18.f, 579.f, 45.f);
+    const auto fxButtonArea = IRECT(429.f, 18.f, 503.f, 45.f);
 
     // Model loader button
     auto loadModelCompletionHandler = [&](const WDL_String& fileName, const WDL_String& path) {
@@ -207,33 +207,21 @@ NeuralAmpModeler::NeuralAmpModeler(const InstanceInfo& info)
       }
     };
 
-    pGraphics->AttachPanelBackground(PluginColors::BACKGROUND);
-    pGraphics->GetControl(0)->SetIgnoreMouse(true);
-    pGraphics->AttachControl(new NAMPanelControl(IRECT(24.f, 116.f, 576.f, 274.f)));
-    const auto addLabel = [pGraphics](const IRECT& bounds, const char* text, float size,
-                                    const IColor& color = PluginColors::MUTED) {
-      pGraphics->AttachControl(new IVLabelControl(bounds, text, nam_ui::LabelStyle(size, color, EAlign::Near)))
-        ->SetIgnoreMouse(true);
-    };
-    pGraphics->AttachControl(new IVLabelControl(IRECT(62.f, 12.f, 270.f, 50.f), "Puke Amp", nam_ui::TitleStyle()))
-      ->SetIgnoreMouse(true);
-    addLabel(IRECT(24.f, 51.f, 200.f, 67.f), "PRESET", 10.f);
-    addLabel(IRECT(36.f, 119.f, 220.f, 136.f), "AMPLIFIER", 10.f);
-    addLabel(IRECT(24.f, 291.f, 90.f, 325.f), "AMP", 11.f);
-    addLabel(IRECT(24.f, 342.f, 90.f, 376.f), "CABINET", 11.f);
+    const nam_ui::Tolex skin(*pGraphics);
+    pGraphics->AttachControl(new nam_ui::TolexPanel(b, skin));
     pGraphics->AttachControl(new ISVGButtonControl(
-      IRECT(24.f, 20.f, 50.f, 46.f), [](IControl* pCaller) {
+      IRECT(26.f, 19.f, 50.f, 45.f), [](IControl* pCaller) {
         pCaller->GetUI()->OpenURL("http://puke.studio");
       }, logoSVG, logoSVG))->SetTooltip("Visit puke.studio");
     pGraphics->AttachControl(
-      new NAMPresetBrowserControl(presetBrowserArea, style, savePresetSVG, openPresetSVG),
+      new NAMPresetBrowserControl(presetBrowserArea, style, savePresetSVG, openPresetSVG, skin.glass),
       kCtrlTagPresetBrowser);
     pGraphics->AttachControl(new NAMTextButtonControl(
       fxButtonArea, "Pedals", [pGraphics](IControl*) {
         auto* page = pGraphics->GetControlWithTag(kCtrlTagFXPage)->As<NAMFXPageControl>();
         page->RefreshFromPlugin();
         page->HidePage(false);
-      }), kCtrlTagFXButton)->SetTooltip("Open Drive Pedals FX chain");
+      }, skin.button), kCtrlTagFXButton)->SetTooltip("Open Drive Pedals FX chain");
 
 #ifdef NAM_PICK_DIRECTORY
     const std::string defaultNamFileString = "Select model directory...";
@@ -247,7 +235,7 @@ NeuralAmpModeler::NeuralAmpModeler(const InstanceInfo& info)
                                 loadModelCompletionHandler, style, fileSVG, crossSVG, leftArrowSVG, rightArrowSVG,
                                 globeSVG, "Get NAM Models", getUrl, "Amp", true, [pGraphics](IControl*) {
                                   pGraphics->GetControlWithTag(kCtrlTagAmpPage)->As<NAMAmpPageControl>()->Open();
-                                }),
+                                }, skin.glass),
       kCtrlTagModelFileBrowser);
 
     auto hideSlimOverlay = [](IControl* pCaller) {
@@ -273,56 +261,56 @@ NeuralAmpModeler::NeuralAmpModeler(const InstanceInfo& info)
       ->SetAnimationEndActionFunction(showSlimOverlay)
       ->Hide(true);
 
-    pGraphics->AttachControl(new NAMSwitchControl(irToggleArea, kIRToggle, "Enabled"))
+    pGraphics->AttachControl(new NAMSwitchControl(irToggleArea, kIRToggle, "Enabled", skin.on, skin.off))
       ->SetTooltip("Cabinet IR on/off");
     pGraphics->AttachControl(
       new NAMFileBrowserControl(irArea, kMsgTagClearIR, "Cabinet + mics...", "wav", loadIRCompletionHandler, style,
                                 fileSVG, crossSVG, leftArrowSVG, rightArrowSVG, globeSVG,
                                 "Get IRs", getUrl, "IR", true, [pGraphics](IControl*) {
                                   pGraphics->GetControlWithTag(kCtrlTagCabinetPage)->As<NAMCabinetPageControl>()->Open();
-                                }),
+                                }, skin.glass),
       kCtrlTagIRFileBrowser);
 
     pGraphics->AttachControl(new NAMTextButtonControl(
       settingsButtonArea, "Settings",
       [pGraphics](IControl* pCaller) {
         pGraphics->GetControlWithTag(kCtrlTagSettingsBox)->As<NAMSettingsPageControl>()->HideAnimated(false);
-      }));
+      }, skin.button));
 
     // Keep the shared amp controls above the selector for drawing and hit testing.
-    pGraphics->AttachControl(new NAMAmpPageControl(b), kCtrlTagAmpPage)->Hide(true);
+    pGraphics->AttachControl(new NAMAmpPageControl(b, skin), kCtrlTagAmpPage)->Hide(true);
     pGraphics->AttachControl(
-      new NAMSwitchControl(ngToggleArea, kNoiseGateActive, "Gate"), -1, "AMP_CONTROLS");
-    pGraphics->AttachControl(new NAMSwitchControl(eqToggleArea, kEQActive, "EQ"), -1, "AMP_CONTROLS");
+      new NAMSwitchControl(ngToggleArea, kNoiseGateActive, "Gate", skin.on, skin.off), -1, "AMP_CONTROLS");
+    pGraphics->AttachControl(new NAMSwitchControl(eqToggleArea, kEQActive, "EQ", skin.on, skin.off), -1, "AMP_CONTROLS");
 
     // The knobs
-    pGraphics->AttachControl(new NAMKnobControl(inputKnobArea, kInputLevel, "INPUT", style), -1, "AMP_CONTROLS");
-    pGraphics->AttachControl(new NAMKnobControl(noiseGateArea, kNoiseGateThreshold, "GATE", style), -1, "AMP_CONTROLS");
+    pGraphics->AttachControl(new NAMKnobControl(inputKnobArea, kInputLevel, "INPUT", style, skin.knob), -1, "AMP_CONTROLS");
+    pGraphics->AttachControl(new NAMKnobControl(noiseGateArea, kNoiseGateThreshold, "GATE", style, skin.knob), -1, "AMP_CONTROLS");
     pGraphics->AttachControl(
-      new NAMKnobControl(bassKnobArea, kToneBass, "BASS", style), -1, "EQ_KNOBS");
+      new NAMKnobControl(bassKnobArea, kToneBass, "BASS", style, skin.knob), -1, "EQ_KNOBS");
     pGraphics->AttachControl(
-      new NAMKnobControl(midKnobArea, kToneMid, "MIDDLE", style), -1, "EQ_KNOBS");
+      new NAMKnobControl(midKnobArea, kToneMid, "MIDDLE", style, skin.knob), -1, "EQ_KNOBS");
     pGraphics->AttachControl(
-      new NAMKnobControl(trebleKnobArea, kToneTreble, "TREBLE", style), -1, "EQ_KNOBS");
-    pGraphics->AttachControl(new NAMKnobControl(outputKnobArea, kOutputLevel, "OUTPUT", style), -1, "AMP_CONTROLS");
+      new NAMKnobControl(trebleKnobArea, kToneTreble, "TREBLE", style, skin.knob), -1, "EQ_KNOBS");
+    pGraphics->AttachControl(new NAMKnobControl(outputKnobArea, kOutputLevel, "OUTPUT", style, skin.knob), -1, "AMP_CONTROLS");
 
     // The meters
-    pGraphics->AttachControl(new NAMMeterControl<1>(inputMeterArea, style), kCtrlTagInputMeter, "AMP_CONTROLS");
-    pGraphics->AttachControl(new NAMMeterControl<2>(outputMeterArea, style), kCtrlTagOutputMeter, "AMP_CONTROLS");
+    pGraphics->AttachControl(new NAMMeterControl<1>(inputMeterArea, style, skin.meter), kCtrlTagInputMeter, "AMP_CONTROLS");
+    pGraphics->AttachControl(new NAMMeterControl<2>(outputMeterArea, style, skin.meter), kCtrlTagOutputMeter, "AMP_CONTROLS");
 
     // The remaining pages cover both navigation and amp controls.
     pGraphics->AttachControl(
       new NAMFXPageControl(b, crossSVG, fileSVG, leftArrowSVG, rightArrowSVG, globeSVG, moveLeftSVG,
-                           moveRightSVG, removePedalSVG, effectOffSVG, effectOnSVG, style),
+                           moveRightSVG, removePedalSVG, effectOffSVG, effectOnSVG, style, skin),
       kCtrlTagFXPage)->Hide(true);
 
     // Settings/help/about box
     pGraphics
-      ->AttachControl(new NAMSettingsPageControl(b, ratLogoSVG, radioButtonStyle),
+      ->AttachControl(new NAMSettingsPageControl(b, ratLogoSVG, radioButtonStyle, skin),
                       kCtrlTagSettingsBox)
       ->Hide(true);
 
-    pGraphics->AttachControl(new NAMCabinetPageControl(b), kCtrlTagCabinetPage)->Hide(true);
+    pGraphics->AttachControl(new NAMCabinetPageControl(b, skin), kCtrlTagCabinetPage)->Hide(true);
 
     const auto slimKnobArea = b.GetCentredInside(120.f, 120.f);
     pGraphics->AttachControl(new NAMSlimOverlayBackdropControl(b, hideSlimOverlay), kCtrlTagSlimOverlayBackdrop)

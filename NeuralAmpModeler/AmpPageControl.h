@@ -5,7 +5,7 @@
 class NAMAmpPageControl : public IControl
 {
 public:
-  explicit NAMAmpPageControl(const IRECT& bounds) : IControl(bounds) {}
+  NAMAmpPageControl(const IRECT& bounds, const nam_ui::Tolex& skin) : IControl(bounds), mSkin(skin) {}
 
   void Open()
   {
@@ -34,11 +34,16 @@ public:
 
   void Draw(IGraphics& g) override
   {
-    g.FillRect(PluginColors::BACKGROUND, mRECT);
-    g.FillRoundRect(PluginColors::PANEL, Box(24, kPanelTop, 576, 394), 6.f);
-    nam_ui::DrawButton(g, Close(), "Close", Hover(Close()));
-    nam_ui::DrawButton(g, Library(), "File library / import...", Hover(Library()));
-    nam_ui::DrawButton(g, Menu(), mSelection.amp < 0 ? "Select amplifier..." : mAmps[mSelection.amp].name.c_str(), Hover(Menu()), 14.f);
+    nam_ui::DrawTolex(g, mSkin.background, mRECT);
+    nam_ui::DrawPlate(g, mSkin.plate, Box(20, kPanelTop, 580, 392), 13.f);
+    nam_ui::DrawKeyLabel(g, mSkin.button, Close(), "Close", Hover(Close()));
+    nam_ui::DrawKeyLabel(g, mSkin.button, Library(), "File library / import...", Hover(Library()));
+    nam_ui::DrawBrowser(g, mSkin.glass, Menu(), mBlend);
+    if (Hover(Menu()))
+      g.FillRoundRect(IColor(22, 255, 255, 255), Menu().GetPadded(-2), 4.f);
+    nam_ui::PrintedText(g, nam_ui::Text(12, nam_ui::kCream),
+                        mSelection.amp < 0 ? "Select amplifier..." : mAmps[mSelection.amp].name.c_str(),
+                        Menu().GetHPadded(-22), mBlend);
     const float x = Menu().R - 16, y = Menu().MH();
     g.DrawLine(PluginColors::MUTED, x - 4, y - 2, x, y + 2);
     g.DrawLine(PluginColors::MUTED, x, y + 2, x + 4, y - 2);
@@ -66,7 +71,7 @@ public:
       for (int direction : {-1, 1})
       {
         const auto arrow = Arrow(direction);
-        g.FillRoundRect(Hover(arrow) ? PluginColors::MOUSEOVER : PluginColors::SURFACE, arrow, 5.f);
+        nam_ui::DrawKey(g, mSkin.button, arrow, Hover(arrow));
         const float cx = arrow.MW(), cy = arrow.MH();
         for (int side : {-1, 1})
           g.DrawLine(PluginColors::TEXT, cx - direction * 4, cy + side * 8, cx + direction * 4, cy, nullptr, 2.f);
@@ -76,13 +81,7 @@ public:
     for (int i = 0; i < static_cast<int>(sounds.size()); ++i)
     {
       const auto button = SoundBounds(i);
-      if (i == mSelection.sound)
-      {
-        g.FillRoundRect(PluginColors::NAM_THEMECOLOR, button, 4.f);
-        g.DrawText(nam_ui::Text(13.f), sounds[i].label.c_str(), button);
-      }
-      else
-        nam_ui::DrawButton(g, button, sounds[i].label.c_str(), Hover(button), 13.f);
+      nam_ui::DrawKeyLabel(g, mSkin.button, button, sounds[i].label.c_str(), Hover(button), i == mSelection.sound);
     }
   }
 
@@ -207,6 +206,7 @@ private:
     return Box(x + 4, y, x + width - 4, y + height - 5);
   }
 
+  nam_ui::Tolex mSkin;
   std::vector<std::pair<IControl*, IRECT>> mFrontPanelBounds;
   std::vector<nam_amp::Amp> mAmps;
   nam_amp::Selection mSelection;
