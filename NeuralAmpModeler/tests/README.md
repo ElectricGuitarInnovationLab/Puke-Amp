@@ -54,6 +54,10 @@ Shared appearance and control smoke test (macOS/Windows):
 - Check knob dragging, mouse wheel, double-click reset, and numeric value entry
   on the amplifier and pedal pages. Check Gate, EQ, cabinet, and pedal toggles
   and confirm host automation still updates the controls.
+- From Home, recall the factory preset `Alex is a Punk Two Mics + Pedals.fxp`.
+  Verify the pedal browser X stays hidden on Home, appears on the pedal page
+  for the loaded first slot, and disappears when selecting an empty slot.
+  Reselect the first slot and close the page. Check that Home still has no pedal X.
 - Load and select multiple pedal slots; verify loaded icons are purple and the
   selected slot has a purple outline. Move, bypass, and remove pedals.
 - Check input calibration editing and output-mode radio buttons in **Settings**,

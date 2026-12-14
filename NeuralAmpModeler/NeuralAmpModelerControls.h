@@ -779,7 +779,7 @@ private:
         mGetButton->Hide(true);
         break;
       case NAMBrowserState::Loaded:
-        mClearButton->Hide(false);
+        mClearButton->Hide(IsHidden());
         mGetButton->Hide(true);
         break;
     }
