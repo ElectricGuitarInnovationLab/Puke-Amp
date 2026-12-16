@@ -23,9 +23,9 @@
 #define PLUG_DOES_MPE 0
 #define PLUG_DOES_STATE_CHUNKS 1
 #define PLUG_HAS_UI 1
-// Open at twice the fixed IGraphics layout size.
-#define PLUG_WIDTH 1600
-#define PLUG_HEIGHT 900
+// Match Puke Amp’s default width while preserving the 16:9 layout.
+#define PLUG_WIDTH 1200
+#define PLUG_HEIGHT 675
 #define ACOUSTIC_LAYOUT_WIDTH 800
 #define ACOUSTIC_LAYOUT_HEIGHT 450
 #define PLUG_FPS 60
