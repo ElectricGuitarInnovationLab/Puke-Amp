@@ -233,10 +233,37 @@ jobs:
             Remove-Item $certificatePath -Force
           }
 
+  linux:
+    name: Build Ubuntu Linux x86-64 VST3s for both plugins
+    if: github.event_name == 'push'
+    needs: validate
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Check out tagged source
+        uses: actions/checkout@v6
+        with:
+          submodules: recursive
+
+      - name: Install Ubuntu build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            clang ninja-build libgl-dev libglx-dev libx11-dev libx11-xcb-dev libxcb1-dev
+
+      - name: Build and validate Ubuntu VST3 plugins
+        run: bash NeuralAmpModeler/scripts/make-vst3-linux.sh
+
+      - name: Upload Linux release asset
+        uses: actions/upload-artifact@v7
+        with:
+          name: release-linux
+          path: NeuralAmpModeler/build-vst3/linux/Puke-Amp-${{ needs.validate.outputs.version }}-Linux-x86_64.zip
+          if-no-files-found: error
+
   release:
     name: Create draft GitHub release
     if: github.event_name == 'push'
-    needs: [validate, macos, windows]
+    needs: [validate, macos, windows, linux]
     runs-on: ubuntu-latest
     steps:
       - name: Download release assets
@@ -258,7 +285,7 @@ jobs:
         run: |
           release_notes="${RUNNER_TEMP}/puke-amp-release-notes.md"
           cat > "$release_notes" <<'EOF'
-          Each installer includes Puke Amp and Puke Amp: Acoustic.
+          Each installer and the Ubuntu Linux x86-64 VST3 ZIP include Puke Amp and Puke Amp: Acoustic.
           EOF
 
           if compgen -G "release-assets/*-Unsigned.exe" > /dev/null; then

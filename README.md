@@ -332,15 +332,17 @@ Releases are initiated by version tags. For example, to publish version `0.2.12`
    ```
 
 The **Release Puke Amp** workflow validates the tag, builds both plugins,
-signs one installer for each platform, notarizes and staples the macOS package,
-generates `SHA256SUMS.txt`, and creates a draft GitHub release. Tagged builds
-require the signing credentials for both platforms.
+signs and notarizes the macOS package, builds the Windows installer, and
+validates and packages both Ubuntu x86-64 VST3s in a ZIP. The workflow generates
+`SHA256SUMS.txt` for all three packages and creates a draft GitHub release.
+Windows signing is enabled when a signing certificate is configured.
 
 Expected draft assets are:
 
 ```text
 Puke-Amp-0.2.1-macOS.pkg
 Puke-Amp-0.2.1-Windows-Setup-Unsigned.exe
+Puke-Amp-0.2.1-Linux-x86_64.zip
 SHA256SUMS.txt
 ```
 
