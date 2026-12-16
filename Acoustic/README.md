@@ -10,7 +10,7 @@ In either slot, open **Acoustic Guitar** and select **RF Nylon Classical** for t
 
 Use the Presets menu to open or save an Acoustic `.fxp` file. Files in the default save folder show up in the menu. A preset stores both IR selections and the full mix, including Dry/Wet and Makeup Gain. Imported IRs resolve relative to the acoustic user library.
 
-Choose **Reveal User Presets Folder** from the Presets menu to open the save folder in Finder or Explorer. On macOS the folder is `~/Library/Application Support/Puke Amp Acoustic/Presets`. On upgrade, Acoustic renames the old `PukeAcoustic` support folder if the new folder does not already exist, keeping presets and imported IRs together.
+Choose **Reveal User Presets Folder** from the Presets menu to open the save folder in your file manager. On macOS the folder is `~/Library/Application Support/Puke Amp Acoustic/Presets`. On Ubuntu it is `~/.config/Puke Amp Acoustic/Presets`, or under `$XDG_CONFIG_HOME` if set. On upgrade, Acoustic renames the old `PukeAcoustic` support folder if the new folder does not already exist, keeping presets and imported IRs together.
 
 The **Factory Presets** submenu includes **Acoustic to Electric Dual Humbuckers** and **Nylon String Stereo 414s**. It reads from the installed Acoustic bundle. Add portable FXPs under [Models/Instruments/Presets](../Models/Instruments/Presets), using bundled IRs in each populated slot. New files and subfolders are picked up by the next build. Check references from the repository root with `python3 Acoustic/validate_factory_presets.py`. Native packaging also runs this check against each staged Acoustic bundle.
 
@@ -43,7 +43,7 @@ codesign --force --sign - build-acoustic/products/PukeAcoustic.component
 
 The build copies WAVs recursively from `Models/Instruments`, including its `AcousticGuitar` subdirectory. Preserve relative filenames for recall. Name captures `Guitar_Microphone_PlayingStyle_Position.wav`, with `Left`, `Right` or `Center` for the microphone position during capture. For example, selecting `BR_C414_Strumming_Left.wav` shows guitar BR-160 Dreadnaught, mic C414, strumming style and left mic position. Each selected slot has its own capture details and uses matching artwork from `Models/GUI/mics` (here, `c414.png`). Three-field capture names also work and omit the position. Both editor pages use `Models/GUI/instruments/peararchtop.png`. Settings shows the active captures, signal routing, build information, credits and notices.
 
-On Linux the same commands build the headless mixer check. Run `ctest --test-dir build-acoustic --output-on-failure` with CMake 3.20 or newer, or run `ctest --output-on-failure` inside the build directory.
+On Ubuntu, use the [Linux VST3 build and validation instructions](../README.md#compiling-and-testing-the-vst3-locally-on-ubuntu). For the standalone mixer check on Linux, use the Acoustic CMake commands above and run `ctest --test-dir build-acoustic --output-on-failure`.
 
 ## Host checks
 

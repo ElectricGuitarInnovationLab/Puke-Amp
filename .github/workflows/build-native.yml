@@ -22,6 +22,10 @@ jobs:
             artifact_path: |
               NeuralAmpModeler/build-vst3/windows/Puke-Amp-*-Windows*.zip
               NeuralAmpModeler/build-vst3/windows/Puke-Amp-*-Windows-Setup*.exe
+          - platform: Ubuntu Linux (x86-64)
+            os: ubuntu-24.04
+            artifact_name: Puke-Amp-Plugins-Linux-x86_64
+            artifact_path: NeuralAmpModeler/build-vst3/linux/Puke-Amp-*-Linux-x86_64.zip
 
     steps:
       - name: Check out repository
@@ -30,11 +34,13 @@ jobs:
           submodules: recursive
 
       - name: Download VST3 SDK
+        if: runner.os != 'Linux'
         shell: bash
         working-directory: iPlug2/Dependencies/IPlug
         run: ./download-iplug-sdks.sh
 
       - name: Download iPlug2 prebuilt libraries
+        if: runner.os != 'Linux'
         shell: bash
         working-directory: iPlug2/Dependencies
         run: ./download-prebuilt-libs.sh
@@ -64,6 +70,17 @@ jobs:
         if: runner.os == 'Windows'
         shell: cmd
         run: NeuralAmpModeler\scripts\make-vst3-win.bat
+
+      - name: Install Ubuntu build dependencies
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            clang ninja-build libgl-dev libglx-dev libx11-dev libx11-xcb-dev libxcb1-dev
+
+      - name: Build and validate Ubuntu VST3 plugins
+        if: runner.os == 'Linux'
+        run: bash NeuralAmpModeler/scripts/make-vst3-linux.sh
 
       - name: Upload packaged plugins
         uses: actions/upload-artifact@v7

@@ -15,7 +15,7 @@ both files.
 Puke Amp is the iPlug2-based guitar amp modeling plugin and asset library from
 Puke Studio. It uses Neural Amp Modeler for captured amps and pedals. The
 `NeuralAmpModeler` directory and C++ class retain their historical names.
-The native VST3 build pipeline covers macOS and Windows. Consult the relevant
+The native VST3 build pipeline covers macOS, Windows, and Ubuntu x86-64. Consult the relevant
 project files when changing another format.
 
 ## File map and ownership
@@ -111,6 +111,13 @@ new revision is fetchable from the configured submodule remote. Use
 [.gitmodules](.gitmodules) to find the NAM core, AudioDSPTools, and Eigen sources.
 Avoid committing build products or local SDK and signing configuration.
 
+Ubuntu builds use a separate upstream iPlug2 pin with an X11 VST3 editor. The
+[Linux CMake project](NeuralAmpModeler/projects/linux/CMakeLists.txt) pins both
+the framework and the Steinberg SDK and applies the Linux NanoVG patch to the
+fetched framework. Run
+`bash NeuralAmpModeler/scripts/make-vst3-linux.sh` to build, validate, and
+package both VST3 bundles on Ubuntu.
+
 ## Validation by change type
 
 Run the focused C++ suite with a C++20 toolchain from the repository root.
@@ -139,7 +146,7 @@ validation.
 
 ## Release and installer integration
 
-- [Build Puke Amp and Acoustic](.github/workflows/build-native.yml) builds both plugins for macOS and Windows. [Release Puke Amp](.github/workflows/release-native.yml)
+- [Build Puke Amp and Acoustic](.github/workflows/build-native.yml) builds both plugins for macOS, Windows, and Ubuntu. The Ubuntu job runs Steinberg's validator on both VST3s and uploads a ZIP. [Release Puke Amp](.github/workflows/release-native.yml)
   validates a version tag against Amp’s `config.h`, packages both plugins into
   one signed installer per platform, generates checksums and creates a draft
   release for review. macOS includes VST3 and AUv2 for both plugins. Windows
