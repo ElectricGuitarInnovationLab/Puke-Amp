@@ -4,6 +4,7 @@
 #include "IPlugPaths.h"
 #include "UITheme.h"
 #include "AssetLibrary.h"
+#include "LinuxBundleResources.h"
 
 namespace nam_ui
 {
@@ -12,6 +13,9 @@ using namespace iplug::igraphics;
 
 inline std::filesystem::path BundledModelsRoot(IGraphics& g)
 {
+#ifdef OS_LINUX
+  return nam_library::LinuxBundledModelsRoot();
+#else
   WDL_String root;
 #ifdef OS_WIN
   const auto module = static_cast<PluginIDType>(g.GetWinModuleHandle());
@@ -26,6 +30,7 @@ inline std::filesystem::path BundledModelsRoot(IGraphics& g)
   if (!root.GetLength())
     return {};
   return std::filesystem::u8path(root.Get()) / "Models";
+#endif
 }
 
 // iGraphics owns the cached pixels. Controls retain lightweight single-frame

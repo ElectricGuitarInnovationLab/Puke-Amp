@@ -23,6 +23,7 @@
 #include "GUITrace.h"
 #include "EditorSize.h"
 #include "IPlugPaths.h"
+#include "LinuxBundleResources.h"
 #include "UserLibrary.h"
 #include "UpdateChecker.h"
 
@@ -640,6 +641,10 @@ WDL_String NeuralAmpModeler::_ResolvePresetAssetPath(const std::string& storedPa
       return WDL_String(storedPath.c_str());
 
     WDL_String modelsRoot = mPresetModelsRoot;
+#ifdef OS_LINUX
+    if (!modelsRoot.GetLength())
+      modelsRoot.Set(nam_library::PathString(nam_library::LinuxBundledModelsRoot()).c_str());
+#endif
     const auto relativePath = std::filesystem::u8path(relative);
     if (relativePath.parent_path() == "Amp" || relativePath.parent_path() == "FX")
     {
@@ -689,9 +694,9 @@ WDL_String NeuralAmpModeler::_ResolvePresetAssetPath(const std::string& storedPa
       }
     }
 
-    if (mPresetModelsRoot.GetLength())
+    if (modelsRoot.GetLength())
     {
-      const auto root = std::filesystem::u8path(mPresetModelsRoot.Get());
+      const auto root = std::filesystem::u8path(modelsRoot.Get());
       const auto resolved = root / relativePath;
       if (portable || std::filesystem::exists(resolved))
         return WDL_String(nam_library::PathString(resolved.lexically_normal()).c_str());

@@ -113,11 +113,62 @@ The original GitHub Actions workflows in the Neural Amp Modeler project also ser
 
 - https://github.com/sdatkinson/NeuralAmpModelerPlugin/tree/main/.github/workflows
 
-[Puke Amp: Acoustic](Acoustic/README.md) shares the dual IR mixer and ships alongside Puke Amp in the platform installers.
+[Puke Amp: Acoustic](Acoustic/README.md) shares the dual IR mixer and ships alongside Puke Amp in the macOS and Windows installers.
 
 ### Building the plugins
 
-Use **Actions → Build Puke Amp and Acoustic → Run workflow** on GitHub. Download the `Puke-Amp-Plugins-macOS` or `Puke-Amp-Plugins-Windows` artifact. Each ZIP includes both VST3 bundles. The macOS ZIP also includes both AUv2 bundles, and the Windows artifact includes a test installer.
+Use **Actions → Build Puke Amp and Acoustic → Run workflow** on GitHub. Download the artifact for your platform. Each ZIP includes both VST3 bundles. The macOS ZIP also includes both AUv2 bundles, and the Windows artifact includes a test installer. On Ubuntu 24.04 x86-64, use `Puke-Amp-Plugins-Linux-x86_64`.
+
+#### Compiling and testing the VST3 locally on Ubuntu
+
+Use Ubuntu 24.04 x86-64. The graphical editors use X11 (or XWayland when the
+DAW uses an X11 window), OpenGL 3.1 or later, and GTK 3 for native dialogs.
+Use a Linux VST3 host that provides the X11 VST3 run loop, such as REAPER.
+
+From a Git clone, run the following commands at the repository root.
+
+```sh
+sudo apt update
+sudo apt install -y build-essential clang cmake git ninja-build python3 \
+  libgl-dev libglx-dev libx11-dev libx11-xcb-dev libxcb1-dev
+
+if apt-cache show libgtk-3-0t64 >/dev/null 2>&1; then
+  sudo apt install -y libgtk-3-0t64
+else
+  sudo apt install -y libgtk-3-0
+fi
+
+if ! dpkg --compare-versions "$(cmake --version | awk 'NR == 1 { print $3 }')" ge 3.25; then
+  sudo apt install -y python3-pip
+  python3 -m pip install --user 'cmake>=3.25'
+  export PATH="$HOME/.local/bin:$PATH"
+fi
+
+cmake --version
+git config --global --add safe.directory "$(pwd)"
+git submodule update --init --recursive
+bash NeuralAmpModeler/scripts/make-vst3-linux.sh
+```
+
+The first build fetches the pinned Linux iPlug2 revision and Steinberg VST3 SDK.
+The script builds both bundles, runs Steinberg's command-line validator on
+each bundle, checks Acoustic's packaged factory presets, and creates
+`NeuralAmpModeler/build-vst3/linux/Puke-Amp-<version>-Linux-x86_64.zip`.
+
+To try the plugins in a DAW, copy the complete bundles into your per-user
+VST3 directory and rescan.
+
+```sh
+mkdir -p "$HOME/.vst3"
+cp -a "NeuralAmpModeler/build-vst3/linux/out/Puke Amp.vst3" \
+  NeuralAmpModeler/build-vst3/linux/out/PukeAcoustic.vst3 "$HOME/.vst3/"
+```
+
+Insert both effects on guitar tracks and open their editors. In Puke Amp,
+recall a factory preset and check an amp, pedal, and cabinet selection. In
+Acoustic, check the default Universal IR, recall a factory preset, and try
+both IR slots. Play audio, save and reopen the DAW session, and check that
+the selected captures and settings recall in both plugins.
 
 #### Compiling the VST3 locally on macOS
 

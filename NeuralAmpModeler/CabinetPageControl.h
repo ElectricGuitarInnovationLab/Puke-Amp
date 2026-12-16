@@ -1,6 +1,7 @@
 #pragma once
 
 #include "CabinetCatalog.h"
+#include "Tolex.h"
 
 class NAMCabinetPageControl : public IContainerBase
 {
@@ -450,21 +451,10 @@ private:
       return;
     try
     {
-      WDL_String root;
-      BundleResourcePath(root,
-#ifdef OS_WIN
-                         static_cast<PluginIDType>(GetUI()->GetWinModuleHandle())
-#elif defined OS_MAC || defined OS_IOS
-                         GetUI()->GetBundleID()
-#else
-                         nullptr
-#endif
-      );
-#ifdef OS_WIN
-      if (!root.GetLength())
-        PluginPath(root, static_cast<PluginIDType>(GetUI()->GetWinModuleHandle()));
-#endif
-      mCatalog = nam_cabinet::Catalog::Load(std::filesystem::u8path(root.Get()) / "Models");
+      const auto root = nam_ui::BundledModelsRoot(*GetUI());
+      if (root.empty())
+        throw std::runtime_error("Bundled cabinet models were not found");
+      mCatalog = nam_cabinet::Catalog::Load(root);
 
       mError.clear();
       mCatalogReady = true;

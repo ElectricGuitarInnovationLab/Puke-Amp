@@ -1,0 +1,46 @@
+diff --git a/Dependencies/IGraphics/NanoVG/src/nanovg_gl.h b/Dependencies/IGraphics/NanoVG/src/nanovg_gl.h
+--- a/Dependencies/IGraphics/NanoVG/src/nanovg_gl.h
++++ b/Dependencies/IGraphics/NanoVG/src/nanovg_gl.h
+@@ -517,4 +517,9 @@
+ #elif defined NANOVG_GL3
+-		"#version 150 core\n"
+-		"#define NANOVG_GL3 1\n"
++		// Legacy GLX may return a 3.1 compatibility context on Mesa.
++#if defined OS_LINUX
++		"#version 140\n"
++#else
++		"#version 150 core\n"
++#endif
++		"#define NANOVG_GL3 1\n"
+ #elif defined NANOVG_GLES2
+diff --git a/IGraphics/Platforms/IGraphicsLinux.cpp b/IGraphics/Platforms/IGraphicsLinux.cpp
+--- a/IGraphics/Platforms/IGraphicsLinux.cpp
++++ b/IGraphics/Platforms/IGraphicsLinux.cpp
+@@ -1235,14 +1235,21 @@
+   bool initialized = false;
+   {
+     ScopedGLContext scopedGLCtx{this};
+-    if (glXGetCurrentContext() == mGLContext && glXGetCurrentDrawable() == mPlugWnd)
+-    {
+-      gladLoadGL();
++    if (glXGetCurrentContext() == mGLContext && glXGetCurrentDrawable() == mPlugWnd &&
++        gladLoadGL() && GLAD_GL_VERSION_3_1)
++    {
+       OnViewInitialized(nullptr);
+-      GetDelegate()->LayoutUI(this);
+-      SetAllControlsDirty();
+-      DrawResize();
++#ifdef IGRAPHICS_NANOVG
++      initialized = GetDrawContext() != nullptr;
++#else
+       initialized = true;
++#endif
++      if (initialized)
++      {
++        GetDelegate()->LayoutUI(this);
++        SetAllControlsDirty();
++        DrawResize();
++      }
+     }
+   }
+   if (!initialized)

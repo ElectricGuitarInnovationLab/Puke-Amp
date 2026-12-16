@@ -5,6 +5,7 @@
 #include "SettingsCredits.h"
 #include "EditorSize.h"
 #include "IPlugPaths.h"
+#include "LinuxBundleResources.h"
 #include "IRValidation.h"
 #include <fstream>
 #include <sstream>
@@ -396,15 +397,20 @@ PukeAcoustic::PukeAcoustic(const InstanceInfo& info) : Plugin(info, MakeConfig(N
     mPresetDirectory = userRoot / "Presets";
   }
 
+#ifdef OS_LINUX
+  const auto models = nam_library::LinuxBundledModelsRoot();
+#else
   WDL_String resources;
 #ifdef OS_WIN
   BundleResourcePath(resources, gHINSTANCE);
 #elif defined OS_MAC
   BundleResourcePath(resources, GetBundleID());
 #endif
-  if (resources.GetLength())
+  const auto models = resources.GetLength() ? fs::u8path(resources.Get()) / "Models" : fs::path{};
+#endif
+  if (!models.empty())
   {
-    mRoot = fs::u8path(resources.Get()) / "Models" / "Instruments";
+    mRoot = models / "Instruments";
     for (const auto& path : ListFiles(mRoot, ".wav"))
     {
       auto id = PathString(path.lexically_relative(mRoot), true);
