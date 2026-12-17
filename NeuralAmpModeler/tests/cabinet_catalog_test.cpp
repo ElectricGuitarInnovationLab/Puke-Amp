@@ -10,9 +10,9 @@ int main(int argc, char** argv)
   assert(argc == 2);
   const fs::path root = fs::u8path(argv[1]);
   const auto catalog = Catalog::Load(root);
-  assert(catalog.cabinets.size() == 2);
-  assert(catalog.microphones.size() == 6);
-  assert(catalog.recordings.size() == 167);
+  assert(catalog.cabinets.size() == 3);
+  assert(catalog.microphones.size() == 7);
+  assert(catalog.recordings.size() == 231);
   size_t wavCount = 0;
   for (const auto& file : fs::recursive_directory_iterator(root / "IR"))
     if (file.path().extension() == ".wav")
@@ -59,10 +59,34 @@ int main(int argc, char** argv)
   const size_t mesa = 1, tlm = 5, shure = s.microphone;
   assert(catalog.cabinets[mesa].image.path.filename() == "thiele112.png");
   assert(catalog.microphones[tlm].images.at(0).path.filename() == "tlm103.png");
+  const size_t sovtek = 2, d112 = 6;
+  assert(catalog.cabinets[sovtek].image.path.filename() == "sovtek115.png");
+  assert(catalog.microphones[d112].images.at(0).path.filename() == "d112.png");
+  assert(catalog.microphones[d112].images.at(45).path.filename() == "d112_45.png");
+  auto checkGrid = [&](size_t cab, size_t mic, std::initializer_list<int> centers) {
+    const auto prefix = catalog.cabinets[cab].prefix + "_" + catalog.microphones[mic].token + "_";
+    for (int angle : {0, 45})
+    {
+      assert(catalog.Positions(cab, mic, angle).size() == 16);
+      for (int center : centers)
+        for (int grill : {0, 1, 2, 5})
+        {
+          const auto name = prefix + std::to_string(center) + "-Ctr_" + std::to_string(grill)
+                          + "-Grill_" + (angle ? "Offset" : "noOffset") + "_LL.wav";
+          const auto index = catalog.Find(root / "IR" / name);
+          assert(index >= 0 && catalog.Nearest(cab, mic, angle, center, grill) == index);
+          const auto& capture = catalog.recordings[index];
+          assert(capture.center == center && capture.grill == grill && capture.angle == angle);
+        }
+    }
+  };
+  checkGrid(mesa, shure, {0, 1, 2, 5});
+  checkGrid(sovtek, d112, {0, 2, 3, 6});
+  assert(catalog.Match(far, sovtek, shure) == catalog.Nearest(sovtek, d112, 0, 6, 5));
+  assert(catalog.Positions(mesa, tlm, 0).empty());
+  assert(catalog.Nearest(mesa, tlm, 0, 0, 0) == -1);
   for (size_t mic : {tlm, shure})
   {
-    assert(catalog.Positions(mesa, mic, 0).empty());
-    assert(catalog.Nearest(mesa, mic, 0, 0, 0) == -1);
     for (auto place : {Placement::Inside, Placement::Outside})
     {
       const int index = catalog.RoomPosition(mesa, mic, place);
@@ -76,7 +100,7 @@ int main(int argc, char** argv)
     }
   }
   assert(catalog.RoomPosition(0, shure, Placement::Inside) == -1);
-  assert(catalog.Match(s, mesa, shure) == catalog.RoomPosition(mesa, shure, Placement::Inside));
+  assert(catalog.Match(s, mesa, shure) == catalog.Nearest(mesa, shure, 0, 2, 2));
 
   const auto temp = fs::temp_directory_path() / ("nam-cabinet-" + std::to_string(
     std::chrono::steady_clock::now().time_since_epoch().count()));
@@ -123,12 +147,13 @@ int main(int argc, char** argv)
   assert(extended.Find(first) >= 0);
   const auto& fractional = extended.recordings[extended.Find(first)];
   assert(fractional.center == 1.5f && fractional.grill == 3.f && fractional.angle == 45);
-  assert(extended.Nearest(2, 6, 45, 5, 0) == extended.Find(first)); // Sparse set: never fabricate an IR.
-  assert(extended.Nearest(2, 6, 0, 1.5f, 3) == extended.Find(second));
-  assert(extended.RoomPosition(2, 6, Placement::Inside) == -1);
-  assert(extended.RoomPosition(2, 6, Placement::Outside) == extended.Find(outside));
-  assert(extended.Match(fractional, 2, 6) == extended.Find(first));
-  assert(extended.Match(extended.recordings[extended.Find(outside)], 2, 6) == extended.Find(outside));
+  const auto newCab = catalog.cabinets.size(), newMic = catalog.microphones.size();
+  assert(extended.Nearest(newCab, newMic, 45, 5, 0) == extended.Find(first)); // Sparse set: never fabricate an IR.
+  assert(extended.Nearest(newCab, newMic, 0, 1.5f, 3) == extended.Find(second));
+  assert(extended.RoomPosition(newCab, newMic, Placement::Inside) == -1);
+  assert(extended.RoomPosition(newCab, newMic, Placement::Outside) == extended.Find(outside));
+  assert(extended.Match(fractional, newCab, newMic) == extended.Find(first));
+  assert(extended.Match(extended.recordings[extended.Find(outside)], newCab, newMic) == extended.Find(outside));
   assert(extended.Find(temp / first.filename()) == -1); // Same basename is not the same recording.
   assert(catalog.Find(first) == -1);
 
@@ -151,7 +176,7 @@ int main(int argc, char** argv)
   document["cabinets"][0]["image"]["path"] = "GUI/missing.png";
   rejected();
   document = valid;
-  document["microphones"][6]["images"].erase("45");
+  document["microphones"][newMic]["images"].erase("45");
   rejected();
-  std::cout << "Validated all 167 bundled IRs, snapping, aliases, sparse positions, extension and invalid catalogs.\n";
+  std::cout << "Validated all 231 bundled IRs, snapping, aliases, sparse positions, extension and invalid catalogs.\n";
 }

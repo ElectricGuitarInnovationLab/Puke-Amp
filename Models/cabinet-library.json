@@ -27,6 +27,19 @@
         ]
       },
       "source_pixels_per_inch": 260
+    },
+    {
+      "id": "sovtek-115",
+      "name": "Sovtek 1x15 / Original 15\" speaker",
+      "filename_prefix": "Sovtek_UnlabeledSpkr",
+      "image": {
+        "path": "GUI/cabs/sovtek115.png",
+        "anchor": [
+          5808,
+          4256
+        ]
+      },
+      "source_pixels_per_inch": 190
     }
   ],
   "microphones": [
@@ -153,6 +166,29 @@
             1910,
             300
           ]
+        }
+      }
+    },
+    {
+      "id": "akg-d112",
+      "name": "AKG D112",
+      "filename_token": "AKG_D112",
+      "images": {
+        "0": {
+          "path": "GUI/mics/d112.png",
+          "anchor": [
+            1946,
+            410
+          ],
+          "scale": 0.73
+        },
+        "45": {
+          "path": "GUI/mics/d112_45.png",
+          "anchor": [
+            2000,
+            400
+          ],
+          "scale": 0.73
         }
       }
     }

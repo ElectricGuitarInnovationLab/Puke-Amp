@@ -32,13 +32,18 @@ The Orange PPC112 has positions at **0, 1, 2, and 5 inches** on each axis for fi
 microphone choices at **0 or 45 degrees**. Royer front and back share the supplied
 Royer artwork. Both mics snap to recorded distances on the same scale.
 
-The Mesa Boogie Thiele 1x12 / Celestion C90 has two room captures each for the
+The Mesa Boogie Thiele 1x12 / Celestion C90 uses the same grid and angles for
+the Shure SM57. The Thiele also has two room captures each for the
 Neumann TLM 103 and Shure SM57. Select a mic row, then choose **Inside booth**
 or **Outside booth** under **Atmosphere**. Inside was recorded in the isolation
 booth. Outside was recorded from the room with the booth door open. The two dots
 below the distance grid correspond to these buttons. Left and right arrow keys
 switch between booth positions. When a mic has both kinds of capture, the up
 arrow returns to the measured grid and the down arrow leaves its bottom edge.
+
+The Sovtek 1x15 retains its original, unlabeled 15-inch speaker. The AKG D112
+has captures at **0, 2, 3, and 6 inches** from center and **0, 1, 2, and 5 inches**
+from the grille, at both **0 and 45 degrees**.
 
 The page's **IR library / import...** button targets the selected row. Imported
 recordings without placement metadata appear as **Custom IR** and have level, pan,
@@ -59,7 +64,7 @@ Earlier presets open with their original WAV in Mic A and Mic B off.
 2. Add a cabinet entry and/or microphone entry to `cabinet-library.json` using the
    fields below. IDs and filename tokens must be unique within their respective
    lists. Names are the menu labels; they need not match filenames.
-3. Put the WAV recordings in `Models/IR` or a subfolder using the filename convention
+3. Put the WAV recordings in `Models/IR` or a subfolder using the filename conventions
    below. A new recording at an existing cabinet/mic/angle needs only the WAV file.
 4. Rebuild/package the application and run the catalog tests. The UI discovers
    recorded combinations from the files; unavailable microphones/angles are not
@@ -108,10 +113,15 @@ when creating future assets; large source canvases consume more graphics memory.
 
 ```text
 <cabinet filename_prefix>_<microphone filename_token>_<center>_from_center[_<grill>_from_grill][_<angle>_offset][_LL].wav
+<cabinet filename_prefix>_<microphone filename_token>_<center>-Ctr_<grill>-Grill_<noOffset|Offset>[_LL].wav
 ```
 
 - Distances are nonnegative inches; decimal distances are supported.
-- An omitted grill distance means `omitted_grill_inches` (currently **0 inches**).
+- The compact form requires both distances and an angle token. `noOffset` means
+  **0 degrees** and `Offset` means **45 degrees**. For example,
+  `Sovtek_UnlabeledSpkr_AKG_D112_6-Ctr_5-Grill_Offset_LL.wav` places the D112
+  6 inches from center and 5 inches from the grille at 45 degrees.
+- In the original form, an omitted grill distance means `omitted_grill_inches` (currently **0 inches**).
   This is the explicit interpretation of the existing Royer and e609 short names.
 - An omitted offset means **0 degrees**. Supported offsets are **0** and **45**.
 - `_LL` is optional. The extension is lowercase `.wav`.
@@ -144,8 +154,8 @@ cd /tmp/nam-library-tests
 ctest -R cabinet_catalog --output-on-failure
 ```
 
-The test checks all 167 current WAVs, both example mappings, image references,
-booth locations and the Orange position grids, snapping, aliases, sparse sets, fractional
+The test checks all 231 current WAVs, both naming conventions, image references,
+booth locations and all three cabinets’ position grids, snapping, aliases, sparse sets, fractional
 positions, malformed catalogs, and adding a cabinet/mic through data alone. Update
 the expected shipped counts/grid in the test when intentionally expanding the
 factory library. The same target is part of the existing asset-library CI job.

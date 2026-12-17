@@ -115,6 +115,7 @@ public:
     // Tokens are compared literally (MD421II(M), for example, contains regex
     // metacharacters). Only the position suffix is parsed as a regular expression.
     const std::regex position(R"(^([0-9]+(?:\.[0-9]+)?)_from_center(?:_([0-9]+(?:\.[0-9]+)?)_from_grill)?(?:_(0|45)_offset)?(_LL)?$)");
+    const std::regex compactPosition(R"(^([0-9]+(?:\.[0-9]+)?)-Ctr_([0-9]+(?:\.[0-9]+)?)-Grill_(Offset|noOffset)(_LL)?$)");
     const std::regex atmosphere(R"(^(?:Atmospheric|Atmosphere)(Inside|Outside)(?:_G11B)?(_LL)?$)");
     for (const auto& file : fs::recursive_directory_iterator(modelsRoot / "IR"))
     {
@@ -133,11 +134,11 @@ public:
           recording.path = file.path().lexically_normal();
           recording.cabinet = cab;
           recording.microphone = mic;
-          if (std::regex_match(suffix, match, position))
+          if (std::regex_match(suffix, match, position) || std::regex_match(suffix, match, compactPosition))
           {
             recording.center = std::stof(match[1].str());
             recording.grill = match[2].matched ? std::stof(match[2].str()) : omittedGrill;
-            recording.angle = match[3].matched ? std::stoi(match[3].str()) : 0;
+            recording.angle = (match[3] == "45" || match[3] == "Offset") ? 45 : 0;
             recording.preference = (match[2].matched ? 2 : 0) + (match[4].matched ? 1 : 0);
             CheckDistance(recording.center);
             CheckDistance(recording.grill);
