@@ -634,7 +634,9 @@ WDL_String NeuralAmpModeler::_ResolvePresetAssetPath(const std::string& storedPa
     const auto relative = portable ? normalized.substr(portablePrefix.size()) :
                           markerPos != std::string::npos ? normalized.substr(markerPos + marker.size()) : "";
     const auto original = std::filesystem::u8path(storedPath);
-    if (!portable && std::filesystem::exists(original))
+    const auto relativePath = std::filesystem::u8path(relative);
+    const bool originalExists = !portable && std::filesystem::exists(original);
+    if (originalExists && relativePath.parent_path() != "IR")
       return WDL_String(storedPath.c_str());
 
     if (relative.empty())
@@ -644,8 +646,36 @@ WDL_String NeuralAmpModeler::_ResolvePresetAssetPath(const std::string& storedPa
 #ifdef OS_LINUX
     if (!modelsRoot.GetLength())
       modelsRoot.Set(nam_library::PathString(nam_library::LinuxBundledModelsRoot()).c_str());
+#else
+    if (!modelsRoot.GetLength())
+    {
+      WDL_String resources;
+#if defined(OS_WIN) && !defined(VST3C_API)
+      BundleResourcePath(resources, gHINSTANCE);
+      if (!resources.GetLength())
+        PluginPath(resources, gHINSTANCE);
+#elif defined(OS_MAC) || defined(OS_IOS)
+      BundleResourcePath(resources, GetBundleID());
 #endif
-    const auto relativePath = std::filesystem::u8path(relative);
+      if (resources.GetLength())
+        modelsRoot.Set(nam_library::PathString(std::filesystem::u8path(resources.Get()) / "Models").c_str());
+    }
+#endif
+    if (originalExists)
+    {
+      // Only migrate an existing flat file when it belongs to the installed bundle.
+      if (modelsRoot.GetLength())
+      {
+        const auto root = std::filesystem::u8path(modelsRoot.Get());
+        if (std::filesystem::equivalent(original.parent_path(), root / "IR"))
+        {
+          const auto relocated = nam_library::ResolveBundledIR(root, relativePath);
+          if (!relocated.empty())
+            return WDL_String(nam_library::PathString(relocated).c_str());
+        }
+      }
+      return WDL_String(storedPath.c_str());
+    }
     if (relativePath.parent_path() == "Amp" || relativePath.parent_path() == "FX")
     {
       // Sessions store absolute paths. Resolve renamed captures even when
@@ -671,19 +701,6 @@ WDL_String NeuralAmpModeler::_ResolvePresetAssetPath(const std::string& storedPa
       {
         if (relativePath != oldName)
           continue;
-        if (!modelsRoot.GetLength())
-        {
-          WDL_String resources;
-#if defined(OS_WIN) && !defined(VST3C_API)
-          BundleResourcePath(resources, gHINSTANCE);
-          if (!resources.GetLength())
-            PluginPath(resources, gHINSTANCE);
-#elif defined(OS_MAC) || defined(OS_IOS)
-          BundleResourcePath(resources, GetBundleID());
-#endif
-          if (resources.GetLength())
-            modelsRoot.Set(nam_library::PathString(std::filesystem::u8path(resources.Get()) / "Models").c_str());
-        }
         if (modelsRoot.GetLength())
         {
           const auto renamed = std::filesystem::u8path(modelsRoot.Get()) / newName;
@@ -697,20 +714,12 @@ WDL_String NeuralAmpModeler::_ResolvePresetAssetPath(const std::string& storedPa
     if (modelsRoot.GetLength())
     {
       const auto root = std::filesystem::u8path(modelsRoot.Get());
+      const auto relocated = nam_library::ResolveBundledIR(root, relativePath);
+      if (!relocated.empty())
+        return WDL_String(nam_library::PathString(relocated.lexically_normal()).c_str());
       const auto resolved = root / relativePath;
       if (portable || std::filesystem::exists(resolved))
         return WDL_String(nam_library::PathString(resolved.lexically_normal()).c_str());
-
-      // Older factory presets used inch-suffixed IR names.
-      const std::string legacySuffix = "in_from_center.wav";
-      if (relative.size() > legacySuffix.size() &&
-          relative.compare(relative.size() - legacySuffix.size(), legacySuffix.size(), legacySuffix) == 0)
-      {
-        const auto renamed = root / std::filesystem::u8path(
-          relative.substr(0, relative.size() - legacySuffix.size()) + "_from_center.wav");
-        if (std::filesystem::exists(renamed))
-          return WDL_String(nam_library::PathString(renamed.lexically_normal()).c_str());
-      }
     }
   }
   catch (const std::filesystem::filesystem_error&)

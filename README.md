@@ -42,12 +42,14 @@ Rightward movement changes distance from the speaker center, and downward moveme
 changes distance from the grille. The Orange PPC112 / Vintage 30 library offers
 Royer 121 front/back, Sennheiser e609, Sennheiser MD421-II, and Shure SM57 captures
 at 0, 1, 2, and 5 inches. The Mesa Boogie Thiele 1x12 / Celestion C90 offers
-the same positions for the Shure SM57, plus Neumann TLM 103 and SM57 room captures.
+the same positions for the Shure SM57 and Sennheiser e609. Both cabinets also
+offer Neumann TLM 103 and SM57 room captures.
 The Sovtek 1x15 pairs its original unlabeled 15-inch speaker with an AKG D112
-at 0, 2, 3, and 6 inches from center and 0, 1, 2, and 5 inches from the grille.
+or Shure SM57 at 0, 2, 3, and 6 inches from center and 0, 1, 2, and 5 inches
+from the grille.
 All three cabinets offer straight and 45° measured captures.
 
-For Thiele room captures, use **Inside booth** or **Outside booth**
+For Orange and Thiele room captures, use **Inside booth** or **Outside booth**
 below the graphic to select the room position for the active mic. Each row can also use a custom WAV from **IR library / import...**.
 See [the cabinet library guide](Models/CABINET_LIBRARY.md) for the filename rules,
 graphics alignment, and how to extend the JSON catalog with new cabinets and mics.

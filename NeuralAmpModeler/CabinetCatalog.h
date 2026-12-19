@@ -36,6 +36,7 @@ struct Cabinet
 {
   std::string id, name, prefix;
   Artwork image;
+  fs::path recordingsDirectory;
   float pixelsPerInch = 260.f;
 };
 
@@ -83,6 +84,12 @@ public:
       cabinet.id = value.at("id").get<std::string>();
       cabinet.name = value.at("name").get<std::string>();
       cabinet.prefix = value.at("filename_prefix").get<std::string>();
+      cabinet.recordingsDirectory = fs::u8path(value.value("recordings_directory", std::string{}));
+      if (cabinet.recordingsDirectory.is_absolute() || cabinet.recordingsDirectory.has_root_name())
+        throw std::runtime_error("Cabinet recordings directories must be relative to IR.");
+      for (const auto& component : cabinet.recordingsDirectory)
+        if (component == "..")
+          throw std::runtime_error("Cabinet recordings directories cannot leave IR.");
       cabinet.image = ReadArtwork(modelsRoot, value.at("image"));
       cabinet.pixelsPerInch = value.at("source_pixels_per_inch").get<float>();
       if (cabinet.id.empty() || cabinet.name.empty() || cabinet.prefix.empty()
@@ -117,14 +124,29 @@ public:
     const std::regex position(R"(^([0-9]+(?:\.[0-9]+)?)_from_center(?:_([0-9]+(?:\.[0-9]+)?)_from_grill)?(?:_(0|45)_offset)?(_LL)?$)");
     const std::regex compactPosition(R"(^([0-9]+(?:\.[0-9]+)?)-Ctr_([0-9]+(?:\.[0-9]+)?)-Grill_(Offset|noOffset)(_LL)?$)");
     const std::regex atmosphere(R"(^(?:Atmospheric|Atmosphere)(Inside|Outside)(?:_G11B)?(_LL)?$)");
-    for (const auto& file : fs::recursive_directory_iterator(modelsRoot / "IR"))
+    const auto aliases = document.value("filename_aliases", std::map<std::string, std::string>{});
+    const auto irRoot = modelsRoot / "IR";
+    for (const auto& file : fs::recursive_directory_iterator(irRoot))
     {
       if (!file.is_regular_file() || file.path().extension() != ".wav")
         continue;
-      const auto stem = PathString(file.path().stem());
+      auto stem = PathString(file.path().stem());
+      for (const auto& [alias, canonical] : aliases)
+        if (stem.rfind(alias + "_", 0) == 0)
+        {
+          stem.replace(0, alias.size(), canonical);
+          break;
+        }
       for (size_t cab = 0; cab < result.cabinets.size(); ++cab)
         for (size_t mic = 0; mic < result.microphones.size(); ++mic)
         {
+          const auto& directory = result.cabinets[cab].recordingsDirectory;
+          if (!directory.empty())
+          {
+            const auto relative = file.path().lexically_relative(irRoot / directory);
+            if (relative.empty() || *relative.begin() == "..")
+              continue;
+          }
           const auto prefix = result.cabinets[cab].prefix + "_" + result.microphones[mic].token + "_";
           if (stem.compare(0, prefix.size(), prefix) != 0)
             continue;

@@ -30,10 +30,11 @@ meter to check peaks while blending.
 
 The Orange PPC112 has positions at **0, 1, 2, and 5 inches** on each axis for five
 microphone choices at **0 or 45 degrees**. Royer front and back share the supplied
-Royer artwork. Both mics snap to recorded distances on the same scale.
+Royer artwork. Both mics snap to recorded distances on the same scale. The Orange
+also has two room captures each for the Neumann TLM 103 and Shure SM57.
 
 The Mesa Boogie Thiele 1x12 / Celestion C90 uses the same grid and angles for
-the Shure SM57. The Thiele also has two room captures each for the
+the Shure SM57 and Sennheiser e609. The Thiele also has two room captures each for the
 Neumann TLM 103 and Shure SM57. Select a mic row, then choose **Inside booth**
 or **Outside booth** under **Atmosphere**. Inside was recorded in the isolation
 booth. Outside was recorded from the room with the booth door open. The two dots
@@ -42,7 +43,7 @@ switch between booth positions. When a mic has both kinds of capture, the up
 arrow returns to the measured grid and the down arrow leaves its bottom edge.
 
 The Sovtek 1x15 retains its original, unlabeled 15-inch speaker. The AKG D112
-has captures at **0, 2, 3, and 6 inches** from center and **0, 1, 2, and 5 inches**
+and Shure SM57 have captures at **0, 2, 3, and 6 inches** from center and **0, 1, 2, and 5 inches**
 from the grille, at both **0 and 45 degrees**.
 
 The page's **IR library / import...** button targets the selected row. Imported
@@ -55,7 +56,9 @@ retaining both selections. After a short fade, bypass skips convolution. Selecti
 the same WAV twice shares a single convolution result.
 
 Presets and DAW sessions save both WAV references, levels, pans, and B polarity.
-Earlier presets open with their original WAV in Mic A and Mic B off.
+Earlier single-IR presets open with their original WAV in Mic A and Mic B off.
+Legacy flat factory IR paths resolve to the uniquely named WAV in its cabinet
+subfolder.
 
 ## Adding a cabinet or microphone
 
@@ -64,8 +67,9 @@ Earlier presets open with their original WAV in Mic A and Mic B off.
 2. Add a cabinet entry and/or microphone entry to `cabinet-library.json` using the
    fields below. IDs and filename tokens must be unique within their respective
    lists. Names are the menu labels; they need not match filenames.
-3. Put the WAV recordings in `Models/IR` or a subfolder using the filename conventions
-   below. A new recording at an existing cabinet/mic/angle needs only the WAV file.
+3. Put the WAV recordings in the cabinet's `recordings_directory` under `Models/IR`
+   using the filename conventions below. Without that field, the catalog scans
+   the entire IR tree. A new recording at an existing cabinet/mic/angle needs only the WAV file.
 4. Rebuild/package the application and run the catalog tests. The UI discovers
    recorded combinations from the files; unavailable microphones/angles are not
    offered for the chosen cabinet. Missing grid positions are allowed.
@@ -79,6 +83,7 @@ The catalog has `version: 1`, `omitted_grill_inches: 0`, and these two lists:
       "id": "orange-ppc112-v30",
       "name": "Orange PPC112 / Celestion Vintage 30",
       "filename_prefix": "Orange_Celestion_V30",
+      "recordings_directory": "Orange 1x12",
       "image": {
         "path": "GUI/cabs/ppc112.png",
         "anchor": [5588, 5060]
@@ -99,6 +104,10 @@ The catalog has `version: 1`, `omitted_grill_inches: 0`, and these two lists:
   ]
 }
 ```
+
+The optional `filename_aliases` object maps alternate cabinet/microphone filename
+prefixes to their canonical prefixes. The Mesa e609 and Sovtek SM57 captures use
+this mapping to retain their supplied filenames.
 
 Artwork paths are relative to `Models`. The two `anchor` coordinates are in source
 image pixels: the speaker center for cabinets and capture point for microphones.
@@ -154,7 +163,7 @@ cd /tmp/nam-library-tests
 ctest -R cabinet_catalog --output-on-failure
 ```
 
-The test checks all 231 current WAVs, both naming conventions, image references,
+The test checks all 299 current WAVs, both naming conventions, image references,
 booth locations and all three cabinets’ position grids, snapping, aliases, sparse sets, fractional
 positions, malformed catalogs, and adding a cabinet/mic through data alone. Update
 the expected shipped counts/grid in the test when intentionally expanding the

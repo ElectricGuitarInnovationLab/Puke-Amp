@@ -73,6 +73,18 @@ int main()
     assert(moved.Import(root, "Amps", "nam", validate).imported == 0);
     assert(!moved.Import(root / "missing.nam", "Amps", "nam", validate).errors.empty());
 
+    // Flat factory references resolve to the same named capture in the cabinet folder.
+    const auto models = root / "Models";
+    const auto oldIR = fs::path("IR/Orange_0_from_center.wav");
+    const auto organizedIR = models / "IR/Orange 1x12" / oldIR.filename();
+    Write(models / oldIR, "old");
+    Write(organizedIR, "valid");
+    assert(ResolveBundledIR(models, oldIR) == organizedIR);
+    fs::remove(models / oldIR);
+    assert(ResolveBundledIR(models, oldIR) == organizedIR);
+    assert(ResolveBundledIR(models, "IR/Orange_0in_from_center.wav") == organizedIR);
+    assert(ResolveBundledIR(models, "IR/missing.wav").empty());
+
     // Unicode filenames and category isolation.
     const auto unicode = source / fs::u8path("Café.nam");
     Write(unicode, "valid");

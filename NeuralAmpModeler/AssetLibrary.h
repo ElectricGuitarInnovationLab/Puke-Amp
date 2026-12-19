@@ -21,6 +21,41 @@ inline std::string PathString(const fs::path& path, bool generic = false)
   return std::string(bytes.begin(), bytes.end());
 }
 
+// Resolve old flat factory IR references against the organized cabinet folders.
+// A unique exact filename preserves the original capture, including position aliases.
+inline fs::path ResolveBundledIR(const fs::path& modelsRoot, const fs::path& relative)
+{
+  if (relative.parent_path() != "IR" || relative.extension() != ".wav")
+    return {};
+  const auto irRoot = modelsRoot / "IR";
+  if (!fs::is_directory(irRoot))
+    return {};
+
+  auto findRecording = [&](const fs::path& name) -> fs::path {
+    fs::path nested;
+    for (const auto& entry : fs::directory_iterator(irRoot))
+    {
+      if (entry.is_directory() && fs::is_regular_file(entry.path() / name))
+      {
+        if (!nested.empty())
+          return fs::is_regular_file(irRoot / name) ? irRoot / name : fs::path{}; // Ambiguous basename.
+        nested = entry.path() / name;
+      }
+    }
+    if (!nested.empty())
+      return nested;
+    return fs::is_regular_file(irRoot / name) ? irRoot / name : fs::path{};
+  };
+
+  auto recording = findRecording(relative.filename());
+  const auto name = PathString(relative.filename());
+  const std::string legacySuffix = "in_from_center.wav";
+  if (recording.empty() && name.size() > legacySuffix.size() &&
+      name.compare(name.size() - legacySuffix.size(), legacySuffix.size(), legacySuffix) == 0)
+    recording = findRecording(fs::u8path(name.substr(0, name.size() - legacySuffix.size()) + "_from_center.wav"));
+  return recording;
+}
+
 struct ImportResult
 {
   size_t imported = 0;

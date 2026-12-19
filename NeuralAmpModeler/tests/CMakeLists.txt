@@ -35,7 +35,7 @@ target_link_libraries(asset_validation_test PRIVATE Threads::Threads)
 file(GLOB_RECURSE MODEL_FIXTURES CONFIGURE_DEPENDS
      "${REPOSITORY_ROOT}/Models/Amp/*.nam"
      "${REPOSITORY_ROOT}/Models/FX/*.nam")
-file(GLOB IR_FIXTURES "${REPOSITORY_ROOT}/Models/IR/*.wav")
+file(GLOB_RECURSE IR_FIXTURES CONFIGURE_DEPENDS "${REPOSITORY_ROOT}/Models/IR/*.wav")
 list(GET IR_FIXTURES 0 IR_FIXTURE)
 add_test(NAME asset_validation COMMAND asset_validation_test
          "${IR_FIXTURE}" ${MODEL_FIXTURES})

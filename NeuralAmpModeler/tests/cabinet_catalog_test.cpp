@@ -12,13 +12,22 @@ int main(int argc, char** argv)
   const auto catalog = Catalog::Load(root);
   assert(catalog.cabinets.size() == 3);
   assert(catalog.microphones.size() == 7);
-  assert(catalog.recordings.size() == 231);
+  assert(catalog.recordings.size() == 299);
   size_t wavCount = 0;
   for (const auto& file : fs::recursive_directory_iterator(root / "IR"))
     if (file.path().extension() == ".wav")
     {
+      if (file.path().parent_path() == root / "IR")
+      {
+        // Flat copies may coexist during the move, but the selector uses the organized folders.
+        assert(catalog.Find(file.path()) == -1);
+        assert(std::any_of(catalog.recordings.begin(), catalog.recordings.end(), [&](const Recording& r) {
+          return r.path.filename() == file.path().filename();
+        }));
+        continue;
+      }
       ++wavCount;
-      assert(catalog.Find(file.path()) >= 0); // Every shipped WAV is reachable.
+      assert(catalog.Find(file.path()) >= 0); // Every organized WAV is reachable.
     }
   assert(wavCount == catalog.recordings.size());
   for (size_t mic = 0; mic < 5; ++mic)
@@ -33,14 +42,14 @@ int main(int argc, char** argv)
           assert(points.count({center, grill}));
     }
 
-  const auto royer = catalog.Find(root / "IR/Orange_Celestion_V30_Royer_back_121_0_from_center_1_from_grill_45_offset_LL.wav");
+  const auto royer = catalog.Find(root / "IR/Orange 1x12/Orange_Celestion_V30_Royer_back_121_0_from_center_1_from_grill_45_offset_LL.wav");
   assert(royer >= 0);
   const auto& r = catalog.recordings[royer];
   assert(r.center == 0 && r.grill == 1 && r.angle == 45);
   assert(catalog.microphones[r.microphone].id == "royer-121-back");
   assert(catalog.microphones[r.microphone].images.at(45).path.filename() == "r121_45.png");
   assert(catalog.cabinets[r.cabinet].image.path.filename() == "ppc112.png");
-  const auto sm57 = catalog.Find(root / "IR/Orange_Celestion_V30_Shure_SM57_2_from_center_2_from_grill_LL.wav");
+  const auto sm57 = catalog.Find(root / "IR/Orange 1x12/Orange_Celestion_V30_Shure_SM57_2_from_center_2_from_grill_LL.wav");
   assert(sm57 >= 0);
   const auto& s = catalog.recordings[sm57];
   assert(s.center == 2 && s.grill == 2 && s.angle == 0);
@@ -53,7 +62,7 @@ int main(int argc, char** argv)
   assert(near.center == 0 && near.grill == 0);
   const auto& e609 = catalog.recordings[catalog.Nearest(0, 2, 0, 2, 0)];
   assert(e609.path.filename() == "Orange_Celestion_V30_Sennheiser_609_2_from_center_0_from_grill_LL.wav");
-  const auto omitted = catalog.Find(root / "IR/Orange_Celestion_V30_Royer_front_121_0_from_center_LL.wav");
+  const auto omitted = catalog.Find(root / "IR/Orange 1x12/Orange_Celestion_V30_Royer_front_121_0_from_center_LL.wav");
   assert(omitted >= 0 && catalog.recordings[omitted].grill == 0);
 
   const size_t mesa = 1, tlm = 5, shure = s.microphone;
@@ -63,8 +72,7 @@ int main(int argc, char** argv)
   assert(catalog.cabinets[sovtek].image.path.filename() == "sovtek115.png");
   assert(catalog.microphones[d112].images.at(0).path.filename() == "d112.png");
   assert(catalog.microphones[d112].images.at(45).path.filename() == "d112_45.png");
-  auto checkGrid = [&](size_t cab, size_t mic, std::initializer_list<int> centers) {
-    const auto prefix = catalog.cabinets[cab].prefix + "_" + catalog.microphones[mic].token + "_";
+  auto checkGrid = [&](size_t cab, size_t mic, std::initializer_list<int> centers, const std::string& prefix) {
     for (int angle : {0, 45})
     {
       assert(catalog.Positions(cab, mic, angle).size() == 16);
@@ -73,33 +81,34 @@ int main(int argc, char** argv)
         {
           const auto name = prefix + std::to_string(center) + "-Ctr_" + std::to_string(grill)
                           + "-Grill_" + (angle ? "Offset" : "noOffset") + "_LL.wav";
-          const auto index = catalog.Find(root / "IR" / name);
+          const auto index = catalog.Find(root / "IR" / catalog.cabinets[cab].recordingsDirectory / name);
           assert(index >= 0 && catalog.Nearest(cab, mic, angle, center, grill) == index);
           const auto& capture = catalog.recordings[index];
           assert(capture.center == center && capture.grill == grill && capture.angle == angle);
         }
     }
   };
-  checkGrid(mesa, shure, {0, 1, 2, 5});
-  checkGrid(sovtek, d112, {0, 2, 3, 6});
-  assert(catalog.Match(far, sovtek, shure) == catalog.Nearest(sovtek, d112, 0, 6, 5));
+  checkGrid(mesa, shure, {0, 1, 2, 5}, "MesaBoogie_Thiele_Celestion_C90_Shure_SM57_");
+  checkGrid(mesa, 2, {0, 1, 2, 5}, "MesaBoogie_Thiele_Celestion_C90_Sennheiser_e609_");
+  checkGrid(sovtek, d112, {0, 2, 3, 6}, "Sovtek_UnlabeledSpkr_AKG_D112_");
+  checkGrid(sovtek, shure, {0, 2, 3, 6}, "Sovtek_UnlabeledSkpr_Shure_SM57_");
+  assert(catalog.Match(far, sovtek, shure) == catalog.Nearest(sovtek, shure, 0, 6, 5));
   assert(catalog.Positions(mesa, tlm, 0).empty());
   assert(catalog.Nearest(mesa, tlm, 0, 0, 0) == -1);
-  for (size_t mic : {tlm, shure})
-  {
-    for (auto place : {Placement::Inside, Placement::Outside})
-    {
-      const int index = catalog.RoomPosition(mesa, mic, place);
-      assert(index >= 0);
-      const auto token = place == Placement::Inside ? "Inside" : "Outside";
-      const auto name = catalog.cabinets[mesa].prefix + "_" + catalog.microphones[mic].token
-                      + "_Atmospheric" + token + "_G11B_LL.wav";
-      assert(catalog.Find(root / "IR" / name) == index);
-      const auto other = mic == tlm ? shure : tlm;
-      assert(catalog.Match(catalog.recordings[index], mesa, other) == catalog.RoomPosition(mesa, other, place));
-    }
-  }
-  assert(catalog.RoomPosition(0, shure, Placement::Inside) == -1);
+  for (size_t cab : {size_t{0}, mesa})
+    for (size_t mic : {tlm, shure})
+      for (auto place : {Placement::Inside, Placement::Outside})
+      {
+        const int index = catalog.RoomPosition(cab, mic, place);
+        assert(index >= 0);
+        const auto token = place == Placement::Inside ? "Inside" : "Outside";
+        const auto name = catalog.cabinets[cab].prefix + "_" + catalog.microphones[mic].token
+                        + "_Atmospheric" + token + "_G11B_LL.wav";
+        assert(catalog.Find(root / "IR" / catalog.cabinets[cab].recordingsDirectory / name) == index);
+        const auto other = mic == tlm ? shure : tlm;
+        assert(catalog.Match(catalog.recordings[index], cab, other) == catalog.RoomPosition(cab, other, place));
+      }
+  assert(catalog.RoomPosition(sovtek, shure, Placement::Inside) == -1);
   assert(catalog.Match(s, mesa, shure) == catalog.Nearest(mesa, shure, 0, 2, 2));
 
   const auto temp = fs::temp_directory_path() / ("nam-cabinet-" + std::to_string(
@@ -114,6 +123,7 @@ int main(int argc, char** argv)
   cabinet["id"] = "new-cab";
   cabinet["filename_prefix"] = "New_Cab";
   cabinet["name"] = "New cabinet";
+  cabinet.erase("recordings_directory");
   document["cabinets"].push_back(cabinet);
   auto mic = document["microphones"][0];
   mic["id"] = "new-mic";
@@ -178,5 +188,6 @@ int main(int argc, char** argv)
   document = valid;
   document["microphones"][newMic]["images"].erase("45");
   rejected();
-  std::cout << "Validated all 231 bundled IRs, snapping, aliases, sparse positions, extension and invalid catalogs.\n";
+  std::cout << "Validated all " << catalog.recordings.size()
+            << " bundled IRs, snapping, aliases, sparse positions, extension and invalid catalogs.\n";
 }
