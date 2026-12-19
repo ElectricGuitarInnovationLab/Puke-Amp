@@ -43,11 +43,28 @@
         ]
       },
       "source_pixels_per_inch": 190
+    },
+    {
+      "id": "prs-212-v30",
+      "name": "PRS 2x12 / Celestion Vintage 30",
+      "filename_prefix": "PRS_Twin_Celestion_V30",
+      "recordings_directory": "PRS 2x12",
+      "image": {
+        "path": "GUI/cabs/prs212.png",
+        "anchor": [
+          445,
+          502
+        ],
+        "scale": 6
+      },
+      "source_pixels_per_inch": 260
     }
   ],
   "filename_aliases": {
     "MesaBoogie_Thiele_Celestion_C90_Sennheiser_e609": "MesaBoogie_Thiele_Celestion_C90_Sennheiser_609",
-    "Sovtek_UnlabeledSkpr_Shure_SM57": "Sovtek_UnlabeledSpkr_Shure_SM57"
+    "Sovtek_UnlabeledSkpr_Shure_SM57": "Sovtek_UnlabeledSpkr_Shure_SM57",
+    "PRS_Twin_Celestion_V30_Royer_R121_Front": "PRS_Twin_Celestion_V30_Royer_front_121",
+    "PRS_Twin_Celestion_V30_Royer_R121_Back": "PRS_Twin_Celestion_V30_Royer_back_121"
   },
   "microphones": [
     {

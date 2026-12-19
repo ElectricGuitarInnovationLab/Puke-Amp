@@ -46,6 +46,10 @@ The Sovtek 1x15 retains its original, unlabeled 15-inch speaker. The AKG D112
 and Shure SM57 have captures at **0, 2, 3, and 6 inches** from center and **0, 1, 2, and 5 inches**
 from the grille, at both **0 and 45 degrees**.
 
+The PRS 2x12 has two Celestion Vintage 30 speakers. The grid is centered on the
+left speaker in the artwork. Royer 121 front and back and Shure SM57 captures
+cover **0, 1, 2, and 5 inches** on both axes at **0 and 45 degrees**.
+
 The page's **IR library / import...** button targets the selected row. Imported
 recordings without placement metadata appear as **Custom IR** and have level, pan,
 and (for B) polarity controls. **Clear Mic A/B** or **Off** removes just that slot.
@@ -106,8 +110,8 @@ The catalog has `version: 1`, `omitted_grill_inches: 0`, and these two lists:
 ```
 
 The optional `filename_aliases` object maps alternate cabinet/microphone filename
-prefixes to their canonical prefixes. The Mesa e609 and Sovtek SM57 captures use
-this mapping to retain their supplied filenames.
+prefixes to their canonical prefixes. The Mesa e609, Sovtek SM57, and PRS Royer 121
+captures use this mapping to retain their supplied filenames.
 
 Artwork paths are relative to `Models`. The two `anchor` coordinates are in source
 image pixels: the speaker center for cabinets and capture point for microphones.
@@ -163,8 +167,8 @@ cd /tmp/nam-library-tests
 ctest -R cabinet_catalog --output-on-failure
 ```
 
-The test checks all 299 current WAVs, both naming conventions, image references,
-booth locations and all three cabinets’ position grids, snapping, aliases, sparse sets, fractional
+The test checks all 395 current WAVs, both naming conventions, image references,
+booth locations and all four cabinets’ position grids, snapping, aliases, sparse sets, fractional
 positions, malformed catalogs, and adding a cabinet/mic through data alone. Update
 the expected shipped counts/grid in the test when intentionally expanding the
 factory library. The same target is part of the existing asset-library CI job.

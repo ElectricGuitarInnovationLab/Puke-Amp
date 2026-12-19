@@ -10,9 +10,9 @@ int main(int argc, char** argv)
   assert(argc == 2);
   const fs::path root = fs::u8path(argv[1]);
   const auto catalog = Catalog::Load(root);
-  assert(catalog.cabinets.size() == 3);
+  assert(catalog.cabinets.size() == 4);
   assert(catalog.microphones.size() == 7);
-  assert(catalog.recordings.size() == 299);
+  assert(catalog.recordings.size() == 395);
   size_t wavCount = 0;
   for (const auto& file : fs::recursive_directory_iterator(root / "IR"))
     if (file.path().extension() == ".wav")
@@ -92,6 +92,11 @@ int main(int argc, char** argv)
   checkGrid(mesa, 2, {0, 1, 2, 5}, "MesaBoogie_Thiele_Celestion_C90_Sennheiser_e609_");
   checkGrid(sovtek, d112, {0, 2, 3, 6}, "Sovtek_UnlabeledSpkr_AKG_D112_");
   checkGrid(sovtek, shure, {0, 2, 3, 6}, "Sovtek_UnlabeledSkpr_Shure_SM57_");
+  const size_t prs = 3;
+  assert(catalog.cabinets[prs].image.path.filename() == "prs212.png");
+  checkGrid(prs, 0, {0, 1, 2, 5}, "PRS_Twin_Celestion_V30_Royer_R121_Front_");
+  checkGrid(prs, 1, {0, 1, 2, 5}, "PRS_Twin_Celestion_V30_Royer_R121_Back_");
+  checkGrid(prs, shure, {0, 1, 2, 5}, "PRS_Twin_Celestion_V30_Shure_SM57_");
   assert(catalog.Match(far, sovtek, shure) == catalog.Nearest(sovtek, shure, 0, 6, 5));
   assert(catalog.Positions(mesa, tlm, 0).empty());
   assert(catalog.Nearest(mesa, tlm, 0, 0, 0) == -1);

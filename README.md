@@ -47,7 +47,9 @@ offer Neumann TLM 103 and SM57 room captures.
 The Sovtek 1x15 pairs its original unlabeled 15-inch speaker with an AKG D112
 or Shure SM57 at 0, 2, 3, and 6 inches from center and 0, 1, 2, and 5 inches
 from the grille.
-All three cabinets offer straight and 45° measured captures.
+The PRS 2x12 with Celestion Vintage 30s offers Royer 121 front/back and Shure SM57
+captures at 0, 1, 2, and 5 inches on both axes.
+All four cabinets offer straight and 45° measured captures.
 
 For Orange and Thiele room captures, use **Inside booth** or **Outside booth**
 below the graphic to select the room position for the active mic. Each row can also use a custom WAV from **IR library / import...**.
