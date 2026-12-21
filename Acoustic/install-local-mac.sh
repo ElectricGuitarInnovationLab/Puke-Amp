@@ -13,7 +13,7 @@ products="$build_dir/products"
 plugin_dir="$HOME/Library/Audio/Plug-Ins"
 
 if [[ ! -f "$repo_dir/iPlug2/Dependencies/IPlug/VST3_SDK/pluginterfaces/base/funknown.h" ]]; then
-  echo "Set up the pinned submodules and VST3 SDK first. See README.md#building." >&2
+  echo "Set up the pinned submodules and VST3 SDK first. See BUILD.md." >&2
   exit 1
 fi
 

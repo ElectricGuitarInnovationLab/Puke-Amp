@@ -92,7 +92,7 @@ finish the block.
 ## Dependencies and native builds
 
 Initialize the pinned dependencies and follow the
-[native build instructions](README.md#building) for the SDK and prebuilt libraries.
+[native build instructions](BUILD.md) for the SDK and prebuilt libraries.
 
 ```sh
 git submodule update --init --recursive
@@ -151,7 +151,7 @@ validation.
   macOS, Windows, and Ubuntu, generates checksums and creates a draft release
   for review. macOS includes VST3 and AUv2 for both plugins. Windows includes
   VST3 for both plugins. Ubuntu includes both validated x86-64 VST3s in a ZIP. Follow the
-  [release instructions](README.md#publishing-a-release) when releasing.
+  [release instructions](BUILD.md#publishing-a-release) when releasing.
 - The updater looks at this repository's latest published GitHub release.
   When changing releases, naming, URLs or packaging, verify asset links and
   version comparison. Keep signing and notarization credentials in their

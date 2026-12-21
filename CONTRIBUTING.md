@@ -11,7 +11,7 @@ library changes with the maintainers before starting.
 - Build and test the affected format. For DSP changes, verify audio in a host
   with representative model and IR combinations. For parameter or state
   changes, recall existing DAW sessions and presets.
-  [Native build setup](README.md#building) · [Tests and smoke checks](NeuralAmpModeler/tests/README.md)
+  [Native build setup](BUILD.md) · [Tests and smoke checks](NeuralAmpModeler/tests/README.md)
 - Follow the existing LLVM-based C++ formatting in changed code. Use
   [the repository guide](AGENTS.md) for architecture, compatibility, and review
   guidance.

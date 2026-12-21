@@ -16,7 +16,7 @@ The **Factory Presets** submenu includes **Acoustic to Electric Dual Humbuckers*
 
 ## Build Acoustic
 
-On macOS, after completing the [dependency setup](../README.md#building), run
+On macOS, after completing the [dependency setup](../BUILD.md), run
 this from the repository root with your DAW closed.
 
 ```sh
@@ -27,7 +27,7 @@ The script builds Acoustic for the architecture of your Terminal session,
 ad-hoc signs both bundles, and installs VST3 and AUv2 under
 `~/Library/Audio/Plug-Ins`. It replaces any existing per-user Acoustic bundles.
 
-Use the pinned submodules, iPlug2 patches and VST3 SDK described in the [repository build guide](../README.md#building). Run the following from the repository root with CMake and a native compiler. On Windows use a Visual Studio x64 developer prompt and add `-A x64` to the configure command.
+Use the pinned submodules, iPlug2 patches and VST3 SDK described in the [repository build guide](../BUILD.md). Run the following from the repository root with CMake and a native compiler. On Windows use a Visual Studio x64 developer prompt and add `-A x64` to the configure command.
 
 ```sh
 cmake -S Acoustic -B build-acoustic -DCMAKE_BUILD_TYPE=Release
@@ -43,7 +43,7 @@ codesign --force --sign - build-acoustic/products/PukeAcoustic.component
 
 The build copies WAVs recursively from `Models/Instruments`, including its `AcousticGuitar` subdirectory. Preserve relative filenames for recall. Name captures `Guitar_Microphone_PlayingStyle_Position.wav`, with `Left`, `Right` or `Center` for the microphone position during capture. For example, selecting `BR_C414_Strumming_Left.wav` shows guitar BR-160 Dreadnaught, mic C414, strumming style and left mic position. Each selected slot has its own capture details and uses matching artwork from `Models/GUI/mics` (here, `c414.png`). Three-field capture names also work and omit the position. Both editor pages use `Models/GUI/instruments/peararchtop.png`. Settings shows the active captures, signal routing, build information, credits and notices.
 
-On Ubuntu, use the [Linux VST3 build and validation instructions](../README.md#compiling-and-testing-the-vst3-locally-on-ubuntu). For the standalone mixer check on Linux, use the Acoustic CMake commands above and run `ctest --test-dir build-acoustic --output-on-failure`.
+On Ubuntu, use the [Linux VST3 build and validation instructions](../BUILD.md#compiling-and-testing-the-vst3-locally-on-ubuntu). For the standalone mixer check on Linux, use the Acoustic CMake commands above and run `ctest --test-dir build-acoustic --output-on-failure`.
 
 ## Host checks
 
