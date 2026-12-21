@@ -10,8 +10,8 @@
       "image": {
         "path": "GUI/cabs/ppc112.png",
         "anchor": [
-          5588,
-          5060
+          1936,
+          1604
         ]
       },
       "source_pixels_per_inch": 260
@@ -24,8 +24,8 @@
       "image": {
         "path": "GUI/cabs/thiele112.png",
         "anchor": [
-          5808,
-          5060
+          2020,
+          1729
         ]
       },
       "source_pixels_per_inch": 260
@@ -38,8 +38,8 @@
       "image": {
         "path": "GUI/cabs/sovtek115.png",
         "anchor": [
-          5808,
-          4256
+          2231,
+          2908
         ]
       },
       "source_pixels_per_inch": 190
@@ -53,7 +53,7 @@
         "path": "GUI/cabs/prs212.png",
         "anchor": [
           445,
-          502
+          498
         ],
         "scale": 6
       },
@@ -75,14 +75,14 @@
         "0": {
           "path": "GUI/mics/r121.png",
           "anchor": [
-            1946,
+            350,
             450
           ]
         },
         "45": {
           "path": "GUI/mics/r121_45.png",
           "anchor": [
-            1980,
+            491,
             430
           ]
         }
@@ -96,14 +96,14 @@
         "0": {
           "path": "GUI/mics/r121.png",
           "anchor": [
-            1946,
+            350,
             450
           ]
         },
         "45": {
           "path": "GUI/mics/r121_45.png",
           "anchor": [
-            1980,
+            491,
             430
           ]
         }
@@ -117,15 +117,15 @@
         "0": {
           "path": "GUI/mics/e609.png",
           "anchor": [
-            1946,
+            408,
             460
           ]
         },
         "45": {
           "path": "GUI/mics/e609_45.png",
           "anchor": [
-            1946,
-            430
+            347,
+            417
           ]
         }
       }
@@ -138,14 +138,14 @@
         "0": {
           "path": "GUI/mics/md421II.png",
           "anchor": [
-            1946,
+            351,
             160
           ]
         },
         "45": {
           "path": "GUI/mics/md421II_45.png",
           "anchor": [
-            1910,
+            271,
             260
           ]
         }
@@ -159,14 +159,14 @@
         "0": {
           "path": "GUI/mics/sm57.png",
           "anchor": [
-            1946,
+            469,
             55
           ]
         },
         "45": {
           "path": "GUI/mics/sm57_45.png",
           "anchor": [
-            1880,
+            130,
             130
           ]
         }
@@ -180,15 +180,15 @@
         "0": {
           "path": "GUI/mics/tlm103.png",
           "anchor": [
-            1960,
-            280
+            509,
+            257
           ]
         },
         "45": {
           "path": "GUI/mics/tlm103_45.png",
           "anchor": [
-            1910,
-            300
+            419,
+            292
           ]
         }
       }
@@ -201,16 +201,16 @@
         "0": {
           "path": "GUI/mics/d112.png",
           "anchor": [
-            1946,
-            410
+            603,
+            386
           ],
           "scale": 0.73
         },
         "45": {
           "path": "GUI/mics/d112_45.png",
           "anchor": [
-            2000,
-            400
+            625,
+            387
           ],
           "scale": 0.73
         }

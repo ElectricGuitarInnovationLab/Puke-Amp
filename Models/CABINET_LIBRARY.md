@@ -90,7 +90,7 @@ The catalog has `version: 1`, `omitted_grill_inches: 0`, and these two lists:
       "recordings_directory": "Orange 1x12",
       "image": {
         "path": "GUI/cabs/ppc112.png",
-        "anchor": [5588, 5060]
+        "anchor": [1936, 1604]
       },
       "source_pixels_per_inch": 260
     }
@@ -101,8 +101,8 @@ The catalog has `version: 1`, `omitted_grill_inches: 0`, and these two lists:
       "name": "Shure SM57",
       "filename_token": "Shure_SM57",
       "images": {
-        "0": {"path": "GUI/mics/sm57.png", "anchor": [1946, 55]},
-        "45": {"path": "GUI/mics/sm57_45.png", "anchor": [1880, 130]}
+        "0": {"path": "GUI/mics/sm57.png", "anchor": [469, 55]},
+        "45": {"path": "GUI/mics/sm57_45.png", "anchor": [130, 130]}
       }
     }
   ]
@@ -115,12 +115,12 @@ captures use this mapping to retain their supplied filenames.
 
 Artwork paths are relative to `Models`. The two `anchor` coordinates are in source
 image pixels: the speaker center for cabinets and capture point for microphones.
-Transparent canvas margins are retained; anchors align the actual objects instead
-of centering the whole PNG. Angled art has its own anchor so changing offset keeps
+Images can be cropped independently. When trimming transparent margins, subtract
+the left and top crop amounts from the anchor's X and Y coordinates respectively.
+Angled art has its own anchor so changing offset keeps
 the capture point fixed. Optional `scale` defaults to `1`; for a microphone image
 exported at twice the original resolution, use `0.5` and specify its anchor in that
-new image's pixels. Use artwork with modest transparent margins and dimensions
-when creating future assets; large source canvases consume more graphics memory.
+new image's pixels. Trim empty margins to reduce graphics memory use.
 
 ## WAV names
 
