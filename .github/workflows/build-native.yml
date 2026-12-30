@@ -64,7 +64,7 @@ jobs:
       - name: Build macOS plugins
         if: runner.os == 'macOS'
         shell: bash
-        run: NeuralAmpModeler/scripts/make-vst3-mac.sh
+        run: NeuralAmpModeler/scripts/make-vst3-mac.sh --no-install
 
       - name: Build Windows plugins and test installer
         if: runner.os == 'Windows'

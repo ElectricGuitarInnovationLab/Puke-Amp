@@ -157,14 +157,9 @@ NeuralAmpModeler/build-vst3/mac/acoustic/products/PukeAcoustic.component
 NeuralAmpModeler/build-vst3/mac/Puke-Amp-<version>-macOS.zip
 ```
 
-The `.vst3` path is a plugin bundle, even though Finder displays it like a
-single file. To install it for the current user:
-
-```sh
-mkdir -p "$HOME/Library/Audio/Plug-Ins/VST3"
-ditto "NeuralAmpModeler/build-vst3/mac/products/Puke Amp.vst3" \
-  "$HOME/Library/Audio/Plug-Ins/VST3/Puke Amp.vst3"
-```
+The script installs Puke Amp.vst3 in `~/Library/Audio/Plug-Ins/VST3` for
+the current user. Pass `--no-install` to skip installation. Release and
+bundle-only builds skip installation automatically.
 
 Restart the DAW or rescan its plugins after installation.
 

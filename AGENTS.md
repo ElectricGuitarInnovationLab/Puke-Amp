@@ -66,7 +66,10 @@ finish the block.
   describes the product release and `STATE_VERSION_STR` describes the saved
   state format. Exercise old and new state, including an empty preset recalled
   over an active pedal or cabinet configuration.
-- Acoustic state version 4 stores Dry/Wet as percent wet. Versions 2 and 3
+- Acoustic state version 5 appends IR Routing at index 8. Versions 1–4 recall
+  Parallel. Check Series with both IRs, one IR and bypass, including Makeup Gain.
+  Run the Acoustic mixer test with the acoustic_check target and acoustic_pair
+  CTest in the Acoustic build directory. Versions 4 and 5 store Dry/Wet as percent wet. Versions 2 and 3
   store percent dry, and version 1 recalls at 100% wet. Versions 1 and 2
   recall at unity IR trim. Check recall with a non-default blend and trim.
 - Factory presets use references under bundled `Models`. User-library references

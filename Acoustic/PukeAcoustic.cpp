@@ -16,12 +16,13 @@ namespace
 {
 const IColor panelBrown(255, 25, 22, 20);
 
-enum { LevelA, PanA, LevelB, PanB, InvertB, Bypass, DryWet, MakeupGain, NumParams };
+enum { LevelA, PanA, LevelB, PanB, InvertB, Bypass, DryWet, MakeupGain, Routing, NumParams };
+constexpr int panATag = 1;
 
 constexpr char externalPrefix[] = "external://";
 constexpr char libraryPrefix[] = "library://";
 constexpr char irCategory[] = "IR";
-constexpr int stateVersion = 4;
+constexpr int stateVersion = 5;
 using nam_library::PathString;
 
 fs::path UserSupportRoot(const fs::path& support)
@@ -394,6 +395,7 @@ PukeAcoustic::PukeAcoustic(const InstanceInfo& info) : Plugin(info, MakeConfig(N
   GetParam(DryWet)->InitDouble("Dry/Wet", 90., 0., 100., 1., "%");
 
   GetParam(MakeupGain)->InitGain("Makeup Gain", 24., -24., 24., 0.1);
+  GetParam(Routing)->InitEnum("IR Routing", 0, {"Parallel", "Series"});
 
   WDL_String support;
   AppSupportPath(support, false);
@@ -580,8 +582,12 @@ PukeAcoustic::PukeAcoustic(const InstanceInfo& info) : Plugin(info, MakeConfig(N
       g->AttachControl(new ITextControl(IRECT(34,y,94,y+32), i ? "IR B" : "IR A", IText(18, COLOR_WHITE)));
       g->AttachControl(new CaptureMenu(IRECT(98,y,352,y+32), *this, i));
       g->AttachControl(new IVKnobControl(IRECT(38,y+36,131,y+118), i ? LevelB : LevelA, "Level", style, true));
-      g->AttachControl(new IVKnobControl(IRECT(140,y+36,233,y+118), i ? PanB : PanA, "Pan", style, true));
+      g->AttachControl(new IVKnobControl(IRECT(140,y+36,233,y+118), i ? PanB : PanA, "Pan", style, true),
+                       i ? kNoTag : panATag);
     }
+    auto* routing = g->AttachControl(new IVToggleControl(IRECT(244, 174, 353, 220), Routing, "IR routing",
+                                                        toggleStyle, "Parallel", "Series"));
+    routing->SetTooltip("Parallel blends A and B. Series sends A into B.");
     const IRECT mixPanel(244, 279, 353, 367);
     g->AttachControl(new ILambdaControl(mixPanel,
       [panelTan](ILambdaControl*, IGraphics& ctx, IRECT& bounds) {
@@ -719,9 +725,9 @@ bool PukeAcoustic::Choose(int slot, const std::string& id)
 {
   try
   {
-    nam_cabinet::Mixer::Changes change{};
+    nam_acoustic::Mixer::Changes change{};
     change[slot] = PathFor(id);
-    if (mMixer.Select(change).status != nam_cabinet::Mixer::Status::SUCCESS) return false;
+    if (mMixer.Select(change).status != nam_acoustic::Mixer::Status::SUCCESS) return false;
   }
   catch (const std::exception&)
   {
@@ -821,7 +827,7 @@ bool PukeAcoustic::LoadPreset(const fs::path& path)
 void PukeAcoustic::OnReset()
 {
   mMixer.Reset(GetSampleRate(), GetBlockSize());
-  SetTailSize(8191);
+  SetTailSize(2 * 8191);
 }
 
 void PukeAcoustic::ProcessBlock(sample** inputs, sample** outputs, int frames)
@@ -830,14 +836,14 @@ void PukeAcoustic::ProcessBlock(sample** inputs, sample** outputs, int frames)
   if (!frames || !channels) return;
   auto* input = NInChansConnected() ? inputs[0] : outputs[0];
   if (!NInChansConnected()) std::fill_n(input, frames, 0.);
-  const double makeupDB = GetParam(MakeupGain)->Value();
   const double signB = GetParam(InvertB)->Bool() ? -1. : 1.;
-  const std::array<nam_cabinet::Mixer::Mix, 2> mix{{
-    {DBToAmp(GetParam(LevelA)->Value() + makeupDB), GetParam(PanA)->Value() / 100.},
-    {signB * DBToAmp(GetParam(LevelB)->Value() + makeupDB), GetParam(PanB)->Value() / 100.}
+  const std::array<nam_acoustic::Mixer::Mix, 2> mix{{
+    {DBToAmp(GetParam(LevelA)->Value()), GetParam(PanA)->Value() / 100.},
+    {signB * DBToAmp(GetParam(LevelB)->Value()), GetParam(PanB)->Value() / 100.}
   }};
   mMixer.Process(input, outputs, channels, frames, mix, !GetParam(Bypass)->Bool(),
-                 1. - GetParam(DryWet)->Value() / 100.);
+                 1. - GetParam(DryWet)->Value() / 100., GetParam(Routing)->Bool(),
+                 DBToAmp(GetParam(MakeupGain)->Value()));
 }
 
 void PukeAcoustic::OnIdle()
@@ -846,6 +852,17 @@ void PukeAcoustic::OnIdle()
   auto* ui = GetUI();
   if (!ui) return;
   if (mRefresh.exchange(false)) ui->SetAllControlsDirty();
+  if (auto* pan = ui->GetControlWithTag(panATag))
+  {
+    const auto paths = mMixer.GetPaths();
+    const bool feedsB = GetParam(Routing)->Bool() && !paths[0].empty() && !paths[1].empty();
+    if (pan->IsDisabled() != feedsB)
+    {
+      pan->SetDisabled(feedsB);
+      pan->SetMouseEventsWhenDisabled(false);
+      pan->SetTooltip(feedsB ? "IR B pans the series output" : "Pan");
+    }
+  }
   if (mImport.valid() && mImport.wait_for(std::chrono::seconds(0)) == std::future_status::ready)
   {
     const auto result = mImport.get();
@@ -869,7 +886,7 @@ int PukeAcoustic::UnserializeState(const IByteChunk& chunk, int pos)
   int version = 0;
   pos = chunk.Get(&version, pos);
   if (pos < 0 || version < 1 || version > stateVersion) return -1;
-  nam_cabinet::Mixer::Changes changes;
+  nam_acoustic::Mixer::Changes changes;
   try
   {
     for (auto& change : changes)
@@ -891,7 +908,10 @@ int PukeAcoustic::UnserializeState(const IByteChunk& chunk, int pos)
   {
     return -1;
   }
-  const int count = version == 1 ? DryWet : (version == 2 ? MakeupGain : NumParams);
+  int count = NumParams;
+  if (version < 5) count = Routing;
+  if (version < 3) count = MakeupGain;
+  if (version < 2) count = DryWet;
   std::array<double, NumParams> values{};
   for (int i = 0; i < count; ++i)
   {
@@ -900,7 +920,7 @@ int PukeAcoustic::UnserializeState(const IByteChunk& chunk, int pos)
   }
   // Older chunks store percent dry, with zero dry implicit in version 1.
   if (version < 4) values[DryWet] = 100. - values[DryWet];
-  if (mMixer.Select(changes).status != nam_cabinet::Mixer::Status::SUCCESS) return -1;
+  if (mMixer.Select(changes).status != nam_acoustic::Mixer::Status::SUCCESS) return -1;
   for (int i = 0; i < NumParams; ++i) GetParam(i)->Set(values[i]);
   OnParamReset(kPresetRecall);
   mRefresh = true;

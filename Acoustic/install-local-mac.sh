@@ -29,28 +29,6 @@ for bundle in PukeAcoustic.vst3 PukeAcoustic.component; do
   codesign --verify --strict "$products/$bundle"
 done
 
-install_bundle() {
-  local bundle="$1" directory="$2"
-  local destination="$directory/$bundle" staging
-  mkdir -p "$directory"
-  staging="$(mktemp -d "$directory/.PukeAcoustic.XXXXXX")"
-  (
-    trap 'rm -rf -- "$staging/$bundle"; rmdir "$staging" 2>/dev/null || true' EXIT
-    ditto "$products/$bundle" "$staging/$bundle"
-    codesign --verify --strict "$staging/$bundle"
-    if [[ -e "$destination" || -L "$destination" ]]; then
-      mv "$destination" "$staging/previous"
-    fi
-    if ! mv "$staging/$bundle" "$destination"; then
-      if [[ -e "$staging/previous" || -L "$staging/previous" ]]; then
-        mv "$staging/previous" "$destination"
-      fi
-      exit 1
-    fi
-    rm -rf -- "$staging/previous"
-  )
-  echo "Installed $destination"
-}
-
-install_bundle PukeAcoustic.vst3 "$plugin_dir/VST3"
-install_bundle PukeAcoustic.component "$plugin_dir/Components"
+source "$repo_dir/NeuralAmpModeler/scripts/install-mac-bundle.sh"
+install_bundle "$products/PukeAcoustic.vst3" "$plugin_dir/VST3"
+install_bundle "$products/PukeAcoustic.component" "$plugin_dir/Components"

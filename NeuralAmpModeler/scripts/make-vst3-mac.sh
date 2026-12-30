@@ -17,10 +17,12 @@ script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 project_dir="$(cd "${script_dir}/.." && pwd)"
 repository_dir="$(cd "${project_dir}/.." && pwd)"
 bundle_only=0
+install_local=1
 build_archs=()
 acoustic_archs="arm64;x86_64"
 while [[ $# -gt 0 ]]; do
   case "$1" in
+    --no-install) install_local=0; shift ;;
     --bundle-only) bundle_only=1; shift ;;
     --bundles-only) bundle_only=2; shift ;;
     --arch)
@@ -250,3 +252,8 @@ fi
 echo "Built ${plugin_path}"
 echo "Packaged ${archive_path}"
 rm -rf "${staging_dir}"
+
+if [[ "${release_build}" != 1 && "${install_local}" == 1 ]]; then
+  source "${script_dir}/install-mac-bundle.sh"
+  install_bundle "${plugin_path}" "${HOME}/Library/Audio/Plug-Ins/VST3"
+fi

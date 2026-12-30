@@ -1,7 +1,7 @@
 #pragma once
 
 #include "AssetLibrary.h"
-#include "CabinetMixer.h"
+#include "AcousticMixer.h"
 #include <future>
 #include "IPlug_include_in_plug_hdr.h"
 
@@ -39,7 +39,7 @@ public:
 private:
   std::string RelativeId(const std::string& path) const;
   std::string PathFor(const std::string& id) const;
-  nam_cabinet::Mixer mMixer;
+  nam_acoustic::Mixer mMixer;
   std::filesystem::path mRoot;
   std::filesystem::path mLibraryRoot;
   std::filesystem::path mPresetDirectory;
