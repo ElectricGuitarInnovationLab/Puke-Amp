@@ -6,7 +6,7 @@ The Puke Amp VST/AU plugin can be downloaded from the Releases section of this r
 
 IRs of cabinets were captured in the RATLab using [Wavearts IR Capture](https://wavearts.com), and IRs of acoustic instruments were captured using our own [Piezo IR Capture](https://github.com/the-RAT-Lab/Piezo-IR-Capture). 
 
-[Puke Amp: Acoustic](Acoustic/README.md) shares the dual IR mixer and ships alongside Puke Amp in the macOS and Windows installers.
+[Puke Amp: Acoustic](Acoustic/README.md) shares the dual IR mixer and ships alongside Puke Amp in the macOS and Windows installers. Please see the [Puke Amp: Acoustic README](Acoustic/README.md) for specific information related to Puke Amp: Acoustic. 
 
 This repository contains:
 
@@ -26,6 +26,11 @@ The included amplifier models and impulse responses were created by the RATLab a
 > - The included `.nam` models, `.wav` impulse responses, and other audio assets are licensed separately under **CC BY 4.0**. See [ASSETS_LICENSE.md](ASSETS_LICENSE.md) for the asset terms and attribution guidance.
 
 See [CONTRIBUTING.md](CONTRIBUTING.md) for contribution instructions and [TRADEMARK.md](TRADEMARK.md) for Puke Amp branding guidelines.
+
+## Building
+
+See [BUILD.md](BUILD.md) for dependency setup, source builds, testing, packaging, and publishing releases.
+
 
 ## Pedal FX chain
 
@@ -111,10 +116,6 @@ bundled `Models` directory. User-library assets use library-relative references;
 other external assets retain their absolute paths. Puke Amp
 also remaps missing bundled paths from older `.fxp` files when their `Models/...`
 suffix matches an asset in the current installation.
-
-## Building
-
-See [BUILD.md](BUILD.md) for dependency setup, source builds, testing, packaging, and publishing releases.
 
 ## Trademark Notice
 

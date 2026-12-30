@@ -155,10 +155,13 @@ std::string CurrentCaptureId(const std::string& id)
   return id;
 }
 
-std::string CaptureLabel(const std::string& id)
+constexpr char electricToPiezoPrefix[] = "ElectricGuitar/Electric-as-Acoustic/";
+
+std::string CaptureLabel(const std::string& id, bool showDirection = true)
 {
   const auto capture = ParseCapture(id);
-  return capture.guitar.empty() ? DisplayName(id) : capture.Label();
+  const auto label = capture.guitar.empty() ? DisplayName(id) : capture.Label();
+  return showDirection && id.rfind(electricToPiezoPrefix, 0) == 0 ? "→Piezo · " + label : label;
 }
 
 void DrawMenu(IGraphics& g, const IRECT& bounds, const std::string& text)
@@ -209,6 +212,7 @@ public:
     acoustic->AddItem("BR-160 Dreadnaught", dreadnaught);
     acoustic->AddItem("RF Nylon Classical", classical);
     auto* electric = new IPopupMenu();
+    auto* electricToPiezo = new IPopupMenu();
     auto* factory = new IPopupMenu();
     auto* library = new IPopupMenu();
     const auto selected = mPlugin.Selection(mSlot);
@@ -231,6 +235,8 @@ public:
         }
         else addCapture(*acoustic, id, CaptureLabel(id));
       }
+      else if (id.rfind(electricToPiezoPrefix, 0) == 0)
+        addCapture(*electricToPiezo, id, CaptureLabel(id, false));
       else if (id.rfind("ElectricGuitar/", 0) == 0)
         addCapture(*electric, id, CaptureLabel(id));
       else
@@ -242,8 +248,9 @@ public:
       addCapture(*library, std::string(libraryPrefix) + irCategory + "/" + relative, relative);
     }
     acoustic->RemoveEmptySubmenus();
-    mMenu.AddItem("Acoustic Guitar", acoustic);
-    mMenu.AddItem("Electric Guitar", electric);
+    mMenu.AddItem("Piezo→Acoustic Guitar", acoustic);
+    mMenu.AddItem("Piezo→Electric Guitar", electric);
+    mMenu.AddItem("Electric Guitar→Piezo", electricToPiezo);
     mMenu.AddItem("Factory IRs", factory);
     mMenu.AddItem("My IR Library", library);
     mMenu.RemoveEmptySubmenus();

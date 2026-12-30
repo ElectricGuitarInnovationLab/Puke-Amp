@@ -1,18 +1,31 @@
 # Puke Amp: Acoustic
 
-A mono piezo input feeds two parallel impulse responses. Slot A opens with Universal. Each slot has its own capture menu, level (−60 to +12 dB) and pan. Selecting None clears a slot. Two empty slots or IR Bypass pass the input through. Pan applies on stereo outputs. The DAW session stores both library-relative capture names and all eight mix parameters. Dry/Wet blends the direct piezo signal with the IR mix, from 0% wet (direct) to 100% wet (IR mix). It defaults to 90% wet. Makeup Gain trims both IR paths from −24 to +24 dB before the dry blend and defaults to +24 dB. The direct signal always bypasses this gain. Sessions and presets saved before Makeup Gain recall at 0 dB to preserve their level. Older saved dry percentages convert to the equivalent wet percentages. Sessions and presets saved before the blend control recall at 100% wet.
+A mono guitar input feeds two parallel impulse responses. Slot A opens with Universal. Each slot has its own capture menu, level (−60 to +12 dB) and pan. Selecting None clears a slot. Two empty slots or IR Bypass pass the input through. Pan applies on stereo outputs. The DAW session stores both library-relative capture names and all eight mix parameters. Dry/Wet blends the direct input signal with the IR mix, from 0% wet (direct) to 100% wet (IR mix). It defaults to 90% wet. Makeup Gain trims both IR paths from −24 to +24 dB before the dry blend and defaults to +24 dB. The direct signal always bypasses this gain. Sessions and presets saved before Makeup Gain recall at 0 dB to preserve their level. Older saved dry percentages convert to the equivalent wet percentages. Sessions and presets saved before the blend control recall at 100% wet.
 
 ## IR library and presets
 
 Each IR menu can load a mono WAV directly into that slot or import a WAV or folder of WAVs into My IR Library. Folder import scans subfolders and copies valid captures into the shared acoustic user library. Both slots can browse these copies. Direct loads reference the source file, so keep that WAV at its original path for recall.
 
-In either slot, open **Acoustic Guitar** and select **RF Nylon Classical** for the Flores 500 Classical or **BR-160 Dreadnaught** for the BR-160. The Flores capture filenames start with `RF-Nylon_`. Fingerstyle, Strumming and Universal each have a C414 left/right pair and an M149 center capture. For a stereo pair, choose the matching C414 captures and pan the slots left and right.
+In either slot, open **Piezo→Acoustic Guitar** and select **RF Nylon Classical** for the Flores 500 Classical or **BR-160 Dreadnaught** for the BR-160. The Flores capture filenames start with `RF-Nylon_`. Fingerstyle, Strumming and Universal each have a C414 left/right pair and an M149 center capture. For a stereo pair, choose the matching C414 captures and pan the slots left and right.
 
 Use the Presets menu to open or save an Acoustic `.fxp` file. Files in the default save folder show up in the menu. A preset stores both IR selections and the full mix, including Dry/Wet and Makeup Gain. Imported IRs resolve relative to the acoustic user library.
 
 Choose **Reveal User Presets Folder** from the Presets menu to open the save folder in your file manager. On macOS the folder is `~/Library/Application Support/Puke Amp Acoustic/Presets`. On Ubuntu it is `~/.config/Puke Amp Acoustic/Presets`, or under `$XDG_CONFIG_HOME` if set. On upgrade, Acoustic renames the old `PukeAcoustic` support folder if the new folder does not already exist, keeping presets and imported IRs together.
 
 The **Factory Presets** submenu includes **Acoustic to Electric Dual Humbuckers** and **Nylon String Stereo 414s**. It reads from the installed Acoustic bundle. Add portable FXPs under [Models/Instruments/Presets](../Models/Instruments/Presets), using bundled IRs in each populated slot. New files and subfolders are picked up by the next build. Check references from the repository root with `python3 Acoustic/validate_factory_presets.py`. Native packaging also runs this check against each staged Acoustic bundle.
+
+## Parker Fly IRs
+
+Both slots offer captures of the Parker Fly Artist and Parker Fly Stealth. For each guitar, choose the bridge or neck humbucker and a playing style (Fingerstyle, Strumming or Universal).
+
+- **Piezo→Electric Guitar** takes a piezo input and applies the sound of the selected humbucker.
+- **Electric Guitar→Piezo** takes a humbucker input and applies the sound of the same guitar’s piezo pickup. We generated these 12 IRs by reversing the two recorded channels in Piezo IR Capture. We used the humbucker channel as the input and the piezo channel as the target. The files are in [Electric-as-Acoustic](../Models/Instruments/ElectricGuitar/Electric-as-Acoustic).
+
+## Piezo IR Capture
+
+We use [Piezo IR Capture](https://github.com/ElectricGuitarInnovationLab/Piezo-IR-Capture) to create the IRs for Puke Amp: Acoustic. [Violet Colwell](https://github.com/WheatleyTheCore) and [Nico](https://github.com/Nikoolaid) created this free, open-source software at [the RATLab](https://theratlab.org). [V.J. Manzo](https://vjmanzo.com) adapted it. The tool draws heavily on the [Piezo Preamp research project](https://github.com/ElectricGuitarInnovationLab/Piezo-IR-Preamp). The RATLab maintains and continues to develop and expand Piezo IR Capture.
+
+Visit the [Puke Studio website](https://puke.studio) for more information.
 
 ## Build Acoustic
 
