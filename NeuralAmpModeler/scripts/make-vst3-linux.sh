@@ -13,11 +13,36 @@ cmake --build "${build_dir}" --parallel "${jobs}" --target PukeAmpVST3 AcousticV
 ctest --test-dir "${build_dir}" --output-on-failure
 
 version="$(sed -n 's/^#define PLUG_VERSION_STR "\([^"]*\)"/\1/p' "${amp_dir}/config.h")"
-archive="Puke-Amp-${version}-Linux-x86_64.zip"
+package="puke-amp-${version}-linux-x86_64.deb"
 products="${build_dir}/out"
 python3 "${repo_dir}/Acoustic/validate_factory_presets.py" "${products}/PukeAcoustic.vst3"
-(
-  cd "${products}"
-  cmake -E tar cf "../${archive}" --format=zip "Puke Amp.vst3" PukeAcoustic.vst3
-)
-printf 'Packaged %s\n' "${build_dir}/${archive}"
+staging="$(mktemp -d)"
+trap 'rm -rf "${staging}"' EXIT
+root="${staging}/package"
+plugins="${root}/usr/lib/vst3"
+mkdir -p "${plugins}" "${root}/DEBIAN" "${staging}/debian"
+chmod 0755 "${root}" "${root}/DEBIAN"
+cp -a "${products}/Puke Amp.vst3" "${products}/PukeAcoustic.vst3" "${plugins}/"
+
+# Resolve runtime dependencies from both binaries against the Ubuntu build image.
+build_dir="$(cd "${build_dir}" && pwd)"
+cd "${staging}"
+cat > debian/control <<EOF
+Source: puke-amp
+Maintainer: Puke Studio
+
+Package: puke-amp
+Architecture: amd64
+Description: Puke Amp and Puke Amp: Acoustic VST3 plugins
+EOF
+dependencies="$(dpkg-shlibdeps -O "${plugins}"/*.vst3/Contents/x86_64-linux/*.so)"
+cat > "${root}/DEBIAN/control" <<EOF
+Package: puke-amp
+Version: ${version}
+Architecture: amd64
+Maintainer: Puke Studio
+Depends: ${dependencies#shlibs:Depends=}
+Description: Puke Amp and Puke Amp: Acoustic VST3 plugins
+EOF
+dpkg-deb --root-owner-group --build "${root}" "${build_dir}/${package}"
+printf 'Packaged %s\n' "${build_dir}/${package}"

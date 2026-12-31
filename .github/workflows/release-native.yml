@@ -248,7 +248,7 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends \
-            clang ninja-build libgl-dev libglx-dev libx11-dev libx11-xcb-dev libxcb1-dev
+            clang dpkg-dev ninja-build libgl-dev libglx-dev libx11-dev libx11-xcb-dev libxcb1-dev
 
       - name: Build and validate Ubuntu VST3 plugins
         run: bash NeuralAmpModeler/scripts/make-vst3-linux.sh
@@ -257,7 +257,7 @@ jobs:
         uses: actions/upload-artifact@v7
         with:
           name: release-linux
-          path: NeuralAmpModeler/build-vst3/linux/Puke-Amp-${{ needs.validate.outputs.version }}-Linux-x86_64.zip
+          path: NeuralAmpModeler/build-vst3/linux/puke-amp-${{ needs.validate.outputs.version }}-linux-x86_64.deb
           if-no-files-found: error
 
   release:
@@ -277,18 +277,24 @@ jobs:
         working-directory: release-assets
         env:
           RELEASE_VERSION: ${{ needs.validate.outputs.version }}
-        run: sha256sum Puke-Amp-* > SHA256SUMS.txt
+        run: sha256sum Puke-Amp-* puke-amp-*.deb > SHA256SUMS.txt
 
       - name: Create draft release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           release_notes="${RUNNER_TEMP}/puke-amp-release-notes.md"
+          windows_asset=(release-assets/*-Windows-Setup*.exe)
           cat > "$release_notes" <<'EOF'
-          Each installer and the Ubuntu Linux x86-64 VST3 ZIP include Puke Amp and Puke Amp: Acoustic.
-          EOF
+          Each installer below includes Puke Amp and Puke Amp: Acoustic and is available for:
 
-          if compgen -G "release-assets/*-Unsigned.exe" > /dev/null; then
+          —Mac `Puke-Amp-${{ needs.validate.outputs.version }}-macOS.pkg`\
+          —Windows `WINDOWS_FILENAME`\
+          —Linux (Ubuntu) `puke-amp-${{ needs.validate.outputs.version }}-linux-x86_64.deb`
+          EOF
+          sed -i "s/WINDOWS_FILENAME/${windows_asset[0]##*/}/" "$release_notes"
+
+          if [[ ${windows_asset[0]} == *-Unsigned.exe ]]; then
             cat >> "$release_notes" <<'EOF'
 
           **A note about Windows code signing**
@@ -301,11 +307,18 @@ jobs:
           EOF
           fi
 
+          changelog=$(gh api --method POST "repos/${GITHUB_REPOSITORY}/releases/generate-notes" \
+            -f tag_name="$GITHUB_REF_NAME" \
+            --jq '.body | split("\n") | map(select(startswith("**Full Changelog**:"))) | last // empty')
+          if [[ -z "$changelog" ]]; then
+            changelog="**Full Changelog**: https://github.com/${GITHUB_REPOSITORY}/commits/${GITHUB_REF_NAME}"
+          fi
+          printf '\n%s\n' "$changelog" >> "$release_notes"
+
           gh release create "${GITHUB_REF_NAME}" \
             --repo "${GITHUB_REPOSITORY}" \
             --verify-tag \
             --draft \
             --title "Puke Amp ${{ needs.validate.outputs.version }}" \
-            --generate-notes \
             --notes-file "$release_notes" \
             release-assets/*

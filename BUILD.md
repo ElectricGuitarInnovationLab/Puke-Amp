@@ -14,7 +14,7 @@ The original GitHub Actions workflows in the Neural Amp Modeler project also ser
 
 ## Building the plugins
 
-Use **Actions → Build Puke Amp and Acoustic → Run workflow** on GitHub. Download the artifact for your platform. Each ZIP includes both VST3 bundles. The macOS ZIP also includes both AUv2 bundles, and the Windows artifact includes a test installer. On Ubuntu 24.04 x86-64, use `Puke-Amp-Plugins-Linux-x86_64`.
+Use **Actions → Build Puke Amp and Acoustic → Run workflow** on GitHub. Download the artifact for your platform. Each platform build includes both VST3 bundles. The macOS ZIP also includes both AUv2 bundles, and the Windows artifact includes a test installer. On Ubuntu 24.04 x86-64, use `Puke-Amp-Plugins-Linux-x86_64`.
 
 ### Compiling and testing the VST3 locally on Ubuntu
 
@@ -26,7 +26,7 @@ From a Git clone, run the following commands at the repository root.
 
 ```sh
 sudo apt update
-sudo apt install -y build-essential clang cmake git ninja-build python3 \
+sudo apt install -y build-essential clang cmake dpkg-dev git ninja-build python3 \
   libgl-dev libglx-dev libx11-dev libx11-xcb-dev libxcb1-dev
 
 if apt-cache show libgtk-3-0t64 >/dev/null 2>&1; then
@@ -50,10 +50,16 @@ bash NeuralAmpModeler/scripts/make-vst3-linux.sh
 The first build fetches the pinned Linux iPlug2 revision and Steinberg VST3 SDK.
 The script builds both bundles, runs Steinberg's command-line validator on
 each bundle, checks Acoustic's packaged factory presets, and creates
-`NeuralAmpModeler/build-vst3/linux/Puke-Amp-<version>-Linux-x86_64.zip`.
+`NeuralAmpModeler/build-vst3/linux/puke-amp-<version>-linux-x86_64.deb`.
 
-To try the plugins in a DAW, copy the complete bundles into your per-user
-VST3 directory and rescan.
+Install both plugins system-wide in `/usr/lib/vst3` and rescan in your DAW.
+
+```sh
+sudo apt install ./NeuralAmpModeler/build-vst3/linux/puke-amp-0.2.1-linux-x86_64.deb
+```
+
+Use the filename printed by the build script. For a per-user installation, copy
+the complete bundles into your VST3 directory instead.
 
 ```sh
 mkdir -p "$HOME/.vst3"
@@ -275,7 +281,7 @@ Releases are initiated by version tags. For example, to publish version `0.2.12`
 
 The **Release Puke Amp** workflow validates the tag, builds both plugins,
 signs and notarizes the macOS package, builds the Windows installer, and
-validates and packages both Ubuntu x86-64 VST3s in a ZIP. The workflow generates
+validates and packages both Ubuntu x86-64 VST3s in a Debian package. The workflow generates
 `SHA256SUMS.txt` for all three packages and creates a draft GitHub release.
 Windows signing is enabled when a signing certificate is configured.
 
@@ -284,7 +290,7 @@ Expected draft assets are:
 ```text
 Puke-Amp-0.2.1-macOS.pkg
 Puke-Amp-0.2.1-Windows-Setup-Unsigned.exe
-Puke-Amp-0.2.1-Linux-x86_64.zip
+puke-amp-0.2.1-linux-x86_64.deb
 SHA256SUMS.txt
 ```
 

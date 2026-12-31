@@ -25,7 +25,7 @@ jobs:
           - platform: Ubuntu Linux (x86-64)
             os: ubuntu-24.04
             artifact_name: Puke-Amp-Plugins-Linux-x86_64
-            artifact_path: NeuralAmpModeler/build-vst3/linux/Puke-Amp-*-Linux-x86_64.zip
+            artifact_path: NeuralAmpModeler/build-vst3/linux/puke-amp-*-linux-x86_64.deb
 
     steps:
       - name: Check out repository
@@ -76,11 +76,23 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends \
-            clang ninja-build libgl-dev libglx-dev libx11-dev libx11-xcb-dev libxcb1-dev
+            clang dpkg-dev ninja-build libgl-dev libglx-dev libx11-dev libx11-xcb-dev libxcb1-dev
 
       - name: Build and validate Ubuntu VST3 plugins
         if: runner.os == 'Linux'
         run: bash NeuralAmpModeler/scripts/make-vst3-linux.sh
+
+      - name: Check Ubuntu package installation and removal
+        if: runner.os == 'Linux'
+        working-directory: NeuralAmpModeler/build-vst3/linux
+        run: |
+          sudo apt-get install -y ./puke-amp-*-linux-x86_64.deb
+          validator=$(find . -type f -name validator -executable -print -quit)
+          "$validator" "/usr/lib/vst3/Puke Amp.vst3"
+          "$validator" /usr/lib/vst3/PukeAcoustic.vst3
+          sudo apt-get remove -y puke-amp
+          test ! -e "/usr/lib/vst3/Puke Amp.vst3"
+          test ! -e /usr/lib/vst3/PukeAcoustic.vst3
 
       - name: Upload packaged plugins
         uses: actions/upload-artifact@v7

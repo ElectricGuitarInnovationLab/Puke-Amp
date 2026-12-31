@@ -149,11 +149,11 @@ validation.
 
 ## Release and installer integration
 
-- [Build Puke Amp and Acoustic](.github/workflows/build-native.yml) builds both plugins for macOS, Windows, and Ubuntu. The Ubuntu job runs Steinberg's validator on both VST3s and uploads a ZIP. [Release Puke Amp](.github/workflows/release-native.yml)
+- [Build Puke Amp and Acoustic](.github/workflows/build-native.yml) builds both plugins for macOS, Windows, and Ubuntu. The Ubuntu job runs Steinberg's validator on both VST3s and uploads a Debian package. [Release Puke Amp](.github/workflows/release-native.yml)
   validates a version tag against Amp’s `config.h`, packages both plugins for
   macOS, Windows, and Ubuntu, generates checksums and creates a draft release
   for review. macOS includes VST3 and AUv2 for both plugins. Windows includes
-  VST3 for both plugins. Ubuntu includes both validated x86-64 VST3s in a ZIP. Follow the
+  VST3 for both plugins. Ubuntu includes both validated x86-64 VST3s in a Debian package. Follow the
   [release instructions](BUILD.md#publishing-a-release) when releasing.
 - The updater looks at this repository's latest published GitHub release.
   When changing releases, naming, URLs or packaging, verify asset links and
